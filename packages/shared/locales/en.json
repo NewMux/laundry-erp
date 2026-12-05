@@ -1168,7 +1168,12 @@
     "settings.support_access_granted": "Support access granted",
     "settings.support_access_revoked": "Support access revoked",
     "data.exported": "All data exported",
+    "auth.password_reset": "Password reset",
+    "order.app_received": "App order received at counter",
+    "settings.customer_app": "Customer app switched on/off",
     "platform.tenant_updated": "Subscription updated by Ghassla",
+    "platform.tenant_renewed": "Subscription renewed by Ghassla",
+    "platform.owner_reset_link": "Password reset link issued by Ghassla",
     "platform.support_session": "Ghassla support session"
   },
   "rpt": {

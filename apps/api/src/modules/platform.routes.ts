@@ -4,7 +4,7 @@ import { requireSuperAdmin, scopedDb } from '../lib/context';
 import { AppError, notFound } from '../lib/errors';
 import { RESET_TTL_ADMIN_MIN, createResetToken, resetUrl } from '../lib/password-reset';
 import { createSession } from '../lib/session';
-import { subscriptionInfo } from '../lib/subscription';
+import { addSubscriptionMonths, subscriptionInfo } from '../lib/subscription';
 import { parse, zOptStr } from '../lib/validate';
 import { createTenant } from '../seed/tenant-setup';
 import { signupSchema } from './onboarding.routes';
@@ -209,8 +209,7 @@ export default async function platformRoutes(app: FastifyInstance) {
     if (!t) throw notFound('Tenant');
     const now = new Date();
     const from = t.currentPeriodEnd && t.currentPeriodEnd > now ? t.currentPeriodEnd : now;
-    const end = new Date(from);
-    end.setMonth(end.getMonth() + months);
+    const end = addSubscriptionMonths(from, months);
     const updated = await prisma.tenant.update({
       where: { id },
       data: {
@@ -218,6 +217,20 @@ export default async function platformRoutes(app: FastifyInstance) {
         subscriptionStart: t.subscriptionStart ?? now,
         currentPeriodEnd: end,
         subscriptionPaymentStatus: 'PAID',
+      },
+    });
+    // A payment Ghassla recorded: the shop's audit log shows who extended it, by how much, and from what.
+    await scopedDb(prisma, id).auditLog.create({
+      data: {
+        tenantId: id,
+        userId: req.auth!.user.id,
+        userName: `${req.auth!.user.name} (Ghassla)`,
+        action: 'platform.tenant_renewed',
+        entity: 'tenant',
+        entityId: id,
+        oldValue: { status: t.status, currentPeriodEnd: t.currentPeriodEnd, subscriptionPaymentStatus: t.subscriptionPaymentStatus },
+        newValue: { months, status: updated.status, currentPeriodEnd: updated.currentPeriodEnd, subscriptionPaymentStatus: updated.subscriptionPaymentStatus },
+        ip: req.ip,
       },
     });
     return { tenant: { id: updated.id, currentPeriodEnd: updated.currentPeriodEnd } };
