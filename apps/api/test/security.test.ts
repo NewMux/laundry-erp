@@ -1,6 +1,6 @@
 /**
  * Launch hardening: production config guard, sign-in codes in production and
- * brute-force limits, and cross-shop references.
+ * brute-force limits, cross-shop references, and the demo shop's public password.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
@@ -8,8 +8,9 @@ import type { PrismaClient } from '@prisma/client';
 import { buildApp } from '../src/app';
 import { adminPasswordProblem, assertProductionConfig, loadConfig, type AppConfig } from '../src/config';
 import { createPrisma } from '../src/lib/prisma';
+import { DEMO_PASSWORD, demoPassword, demoShopUsesPublicPassword, ensureDemoShop } from '../src/seed/demo';
 import { ensurePlans } from '../src/seed/tenant-setup';
-import { Client, createShop, loginAs } from './helpers';
+import { Client, createShop, loginAs, uniq } from './helpers';
 
 const STRONG: Partial<AppConfig> = {
   isTest: false,
@@ -87,7 +88,17 @@ describe('customer sign-in codes', () => {
   const otp = (app: FastifyInstance, body: object) => app.inject({ method: 'POST', url: '/api/v1/auth/otp', payload: body });
   const verify = (app: FastifyInstance, body: object) => app.inject({ method: 'POST', url: '/api/v1/auth/verify', payload: body });
   const NO_CHANNEL = { whatsapp: undefined, twilio: undefined };
-  const PRODUCTION: Partial<AppConfig> = { isProduction: true, appSecret: STRONG.appSecret, publicUrl: STRONG.publicUrl, cookieSecure: true, customerOtpDevCode: undefined };
+  // Every setting the production guard checks is set here, so a developer's apps/api/.env (which Prisma
+  // loads into the environment, e.g. the quick start's SUPERADMIN_PASSWORD) can't change the outcome.
+  const PRODUCTION: Partial<AppConfig> = {
+    isProduction: true,
+    appSecret: STRONG.appSecret,
+    publicUrl: STRONG.publicUrl,
+    cookieSecure: true,
+    superAdminPassword: STRONG.superAdminPassword,
+    cronSecret: STRONG.cronSecret,
+    customerOtpDevCode: undefined,
+  };
 
   it('in production, with no WhatsApp or SMS channel, creates no usable code and never logs one', async () => {
     const app = await appWith({ ...PRODUCTION, otpDelivery: NO_CHANNEL });
@@ -176,5 +187,65 @@ describe('cross-shop references', () => {
       employeeId: foreign.id,
     });
     expect(create.status).toBe(404);
+  });
+});
+
+describe('demo shop on a production server', () => {
+  // The demo password is printed in the README of a public repository, so production must never use it.
+  let app: FastifyInstance;
+  let prisma: PrismaClient;
+  const STRONG_DEMO = 'Blue-Kettle-Morning-42';
+  beforeAll(async () => {
+    prisma = createPrisma();
+    await ensurePlans(prisma);
+    app = await buildApp(prisma, loadConfig({ isTest: true }));
+    await app.ready();
+  });
+  afterAll(async () => {
+    await app.close();
+    await prisma.$disconnect();
+  });
+
+  const signIn = (slug: string, password: string) =>
+    app.inject({ method: 'POST', url: '/api/auth/login', payload: { shopCode: slug, identifier: 'owner', password } });
+
+  it('uses the public password only outside production', () => {
+    expect(demoPassword({}, false)).toEqual({ password: DEMO_PASSWORD });
+    expect(demoPassword({ DEMO_PASSWORD: 'staging-pass' }, false)).toEqual({ password: 'staging-pass' });
+    expect(demoPassword({}, true)).toEqual({ problem: expect.stringMatching(/not set/) });
+    expect(demoPassword({ DEMO_PASSWORD: ' ' }, true)).toEqual({ problem: expect.stringMatching(/not set/) });
+    expect(demoPassword({ DEMO_PASSWORD }, true)).toEqual({ problem: expect.stringMatching(/public default/) });
+    expect(demoPassword({ DEMO_PASSWORD: 'Short-pass1' }, true)).toEqual({ problem: expect.stringMatching(/12 characters/) });
+    expect(demoPassword({ DEMO_PASSWORD: 'ChangeMe123!' }, true)).toEqual({ problem: expect.stringMatching(/default/) });
+    expect(demoPassword({ DEMO_PASSWORD: STRONG_DEMO }, true)).toEqual({ password: STRONG_DEMO });
+  });
+
+  it('skips the demo shop, without failing, when production has no strong DEMO_PASSWORD', async () => {
+    const slug = uniq('demo');
+    const line = await ensureDemoShop(prisma, {}, true, slug);
+    expect(line).toMatch(/^WARNING: demo shop not created: DEMO_PASSWORD is not set/);
+    expect(await prisma.tenant.findUnique({ where: { slug } })).toBeNull();
+  });
+
+  it('creates it with DEMO_PASSWORD in production, so the public password does not sign in', async () => {
+    const slug = uniq('demo');
+    const line = await ensureDemoShop(prisma, { DEMO_PASSWORD: STRONG_DEMO }, true, slug);
+    expect(line).toMatch(/^Demo shop created/);
+    expect(line).not.toContain(STRONG_DEMO); // the log line names the variable, never the secret
+    expect(await demoShopUsesPublicPassword(prisma, slug)).toBe(false);
+    expect((await signIn(slug, DEMO_PASSWORD)).statusCode).toBe(401);
+    expect((await signIn(slug, STRONG_DEMO)).statusCode).toBe(200);
+    expect(await ensureDemoShop(prisma, { DEMO_PASSWORD: STRONG_DEMO }, true, slug)).toBe('Demo shop already exists.');
+  });
+
+  it('flags a demo shop that still accepts the public password, until no active user does', async () => {
+    const slug = uniq('demo');
+    await ensureDemoShop(prisma, {}, false, slug);
+    expect(await demoShopUsesPublicPassword(prisma, slug)).toBe(true);
+    const owner = await new Client(app).login(slug, 'owner', DEMO_PASSWORD);
+    expect((await owner.post('/api/auth/change-password', { currentPassword: DEMO_PASSWORD, newPassword: STRONG_DEMO })).status).toBe(200);
+    expect(await demoShopUsesPublicPassword(prisma, slug)).toBe(true); // the staff still use it
+    await prisma.user.updateMany({ where: { tenant: { slug }, username: { not: 'owner' } }, data: { isActive: false } });
+    expect(await demoShopUsesPublicPassword(prisma, slug)).toBe(false);
   });
 });
