@@ -10,7 +10,8 @@ import { subscriptionInfo } from './lib/subscription';
 /**
  * Housekeeping jobs. Docker runs all of them hourly in-process (scheduleJobs);
  * on Vercel each one is a cron endpoint (modules/cron.routes.ts). All are
- * idempotent, so running them late, twice, or from both places is harmless.
+ * idempotent and safe to run concurrently (Vercel may deliver a cron twice),
+ * so running them late, twice at once, or from both places is harmless.
  */
 
 function systemCtx(t: Tenant): Ctx {
