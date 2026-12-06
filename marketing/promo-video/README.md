@@ -44,6 +44,15 @@ npm run render:cut:ar        # the fast cut, Arabic
 
 Preview and scrub in the studio with `npm run studio`.
 
+Remotion writes full-range video (`yuvj420p`), which some players and platforms show with crushed blacks. Before delivery,
+re-encode to standard range; the same command at 720×1280 and `-crf 22` makes the small copy for WhatsApp (about 5 MB for the
+fast cut). Drop `-an` for the narrated films, which have sound.
+
+```bash
+ffmpeg -i out/ghassla-fastcut-ar.mp4 -vf "scale=1080:1920:in_range=pc:out_range=tv:flags=lanczos,format=yuv420p" \
+  -c:v libx264 -profile:v high -preset slow -crf 16 -color_range tv -colorspace bt470bg -movflags +faststart -an out/final.mp4
+```
+
 ## Change it
 
 - **Timing, cuts and captions:** edit `assets/spec.json` (or `spec-ar.json`), then run `python3 scripts/build_audio.py` (or `… ar`; it needs numpy, scipy, soundfile and pyloudnorm). That rebuilds `public/audio/mix.wav` and `src/timeline.json` (or `mix-ar.wav` and `timeline-ar.json`). Scenes start on the word given in `scenes[].at`; caption pages and their emphasis words are in `captions`; `marks` name the words that effects and animations land on.
