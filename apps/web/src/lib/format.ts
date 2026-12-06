@@ -1,13 +1,30 @@
-import { bhDate, fmtDate, fmtDateTime, formatBhd, formatMobile } from '@laundry/shared';
+import { DEFAULT_CURRENCY, bhDate, currencyInfo, fmtDate, fmtDateTime, formatMobile, formatMoney, latinDigits, roundMoney, type CurrencyCode } from '@laundry/shared';
+import { currentLang } from '../i18n';
 
-export const money = (v: number | string | null | undefined, withCurrency = false) => formatBhd(Number(v ?? 0), withCurrency);
-export const bhd = (v: number | string | null | undefined) => formatBhd(Number(v ?? 0), true);
+let shopCurrency: CurrencyCode = DEFAULT_CURRENCY;
+
+/** The signed-in shop's currency (set by the auth provider): every amount on screen is in it. */
+export function setShopCurrency(c: CurrencyCode | undefined) {
+  shopCurrency = c ?? DEFAULT_CURRENCY;
+}
+/** The shop currency's details (decimals, symbols). */
+export const shopCurrencyInfo = () => currencyInfo(shopCurrency);
+/** The shop's currency symbol in the screen language: "BHD", or "د.ب" in Arabic. */
+export const currencySymbol = () => currencyInfo(shopCurrency).symbol[currentLang()];
+
+/** An amount in the shop's currency and its decimals: "1,234.500" ("1,234.50" for SAR). */
+export const money = (v: number | string | null | undefined, withCurrency = false) =>
+  formatMoney(Number(v ?? 0), shopCurrency, { withCurrency, lang: currentLang() });
+/** An amount with the currency: "BHD 1,234.500", or "1,234.500 د.ب" in Arabic. */
+export const withCurrency = (v: number | string | null | undefined) => money(v, true);
 export const date = (d: string | Date | null | undefined) => fmtDate(d ?? null);
 export const dateTime = (d: string | Date | null | undefined) => fmtDateTime(d ?? null);
 export const phone = (m: string | null | undefined) => formatMobile(m ?? '');
 export const today = () => bhDate();
 
-/** "in 3h" / "2d ago" relative to now. */
+const ARABIC_UNITS = { m: 'د', h: 'س', d: 'ي' } as const;
+
+/** "in 3h" / "2d ago" relative to now ("بعد 3 س" / "قبل 2 ي" in Arabic). */
 export function relative(d: string | Date | null | undefined): string {
   if (!d) return '';
   const ms = new Date(d).getTime() - Date.now();
@@ -15,8 +32,9 @@ export function relative(d: string | Date | null | undefined): string {
   const m = Math.round(abs / 60000);
   const h = Math.round(abs / 3600000);
   const days = Math.round(abs / 86400000);
-  const s = m < 60 ? `${m}m` : h < 48 ? `${h}h` : `${days}d`;
-  return ms >= 0 ? `in ${s}` : `${s} ago`;
+  const [n, unit] = m < 60 ? [m, 'm' as const] : h < 48 ? [h, 'h' as const] : [days, 'd' as const];
+  if (currentLang() === 'ar') return `${ms >= 0 ? 'بعد' : 'قبل'} ${n} ${ARABIC_UNITS[unit]}`;
+  return ms >= 0 ? `in ${n}${unit}` : `${n}${unit} ago`;
 }
 
 export const STATUS_COLOR: Record<string, string> = {
@@ -31,7 +49,14 @@ export const STATUS_COLOR: Record<string, string> = {
 
 export const PAYMENT_COLOR: Record<string, string> = { UNPAID: 'red', PARTIAL: 'amber', PAID: 'green' };
 
+/** Arabic-Indic digits and the Arabic decimal separator, as an Arabic keyboard types them, made plain. */
+export function plainNumber(v: string): string {
+  return String(v)
+    .replace(/[٠-٩۰-۹]/g, (c) => latinDigits(c))
+    .replace(/[٫,]/g, (c) => (c === '٫' ? '.' : c));
+}
+
 export function parseMoney(v: string | number): number {
-  const n = typeof v === 'number' ? v : Number(String(v).replace(/[^\d.-]/g, ''));
-  return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : 0;
+  const n = typeof v === 'number' ? v : Number(plainNumber(String(v)).replace(/[^\d.-]/g, ''));
+  return Number.isFinite(n) ? roundMoney(n, shopCurrency) : 0;
 }

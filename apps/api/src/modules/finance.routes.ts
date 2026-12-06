@@ -32,7 +32,7 @@ export default async function financeRoutes(app: FastifyInstance) {
     const db = app.tdb(req);
     const cat = await db.expenseCategory.findFirst({ where: { id } });
     if (!cat) throw notFound('Category');
-    if (cat.isSystem && (body.name || body.isActive === false)) throw new AppError(400, 'SYSTEM_CATEGORY', `"${cat.name}" is used by payroll and cannot be renamed or disabled`);
+    if (cat.isSystem && (body.name || body.isActive === false)) throw new AppError(400, 'SYSTEM_CATEGORY', `"${cat.name}" is used by payroll and cannot be renamed or disabled`, undefined, { key: 'SYSTEM_CATEGORY', params: { name: cat.name } });
     return { category: await db.expenseCategory.update({ where: { id }, data: body }) };
   });
 

@@ -1,11 +1,33 @@
+import { currencyInfo, DEFAULT_CURRENCY, type CurrencyCode, type CurrencyInfo, type Lang } from './currency';
 import type { DiscountType, ItemUnit } from './enums';
 
 /**
- * Money is BHD with 3 decimals. All arithmetic is done in integer fils
- * (1 BHD = 1000 fils) to avoid floating point drift; values cross API
- * boundaries as BHD numbers with at most 3 decimals.
+ * Money is in the shop's currency (settings.currency, see currency.ts). All arithmetic is done in
+ * integer thousandths of the main unit ("fils"; 1 BHD = 1000 fils) to avoid floating point drift,
+ * and values cross API boundaries as main-unit numbers with at most 3 decimals. The riyals and the
+ * dirham have only 2 decimals: wherever a calculation can produce a third one (percentages, VAT,
+ * proportional splits, m² prices) it is rounded to the currency's step (moneyStep). The helpers
+ * named "...Bhd" add and subtract amounts of any currency.
  */
 export const FILS = 1000;
+
+type CurrencyArg = CurrencyCode | CurrencyInfo | null | undefined;
+
+/** The currency's smallest amount in thousandths: 1 for 3-decimal currencies, 10 for 2-decimal ones. */
+export function moneyStep(currency: CurrencyArg = DEFAULT_CURRENCY): number {
+  return 10 ** (3 - currencyInfo(currency).decimals);
+}
+
+/** Round thousandths to a whole number of `step` (half away from zero). */
+export function roundToStep(fils: number, step = 1): number {
+  const r = Math.round(Math.abs(fils) / step) * step;
+  return (fils < 0 ? -r : r) || 0;
+}
+
+/** Round a main-unit amount to what the currency can express (3 or 2 decimals). */
+export function roundMoney(amount: number | string | null | undefined, currency: CurrencyArg = DEFAULT_CURRENCY): number {
+  return fromFils(roundToStep(toFils(amount), moneyStep(currency)));
+}
 
 export function toFils(bhd: number | string | null | undefined): number {
   if (bhd === null || bhd === undefined || bhd === '') return 0;
@@ -23,18 +45,44 @@ export function round3(bhd: number): number {
   return fromFils(toFils(bhd));
 }
 
-export function formatBhd(bhd: number | string | null | undefined, withCurrency = true): string {
-  const fils = toFils(bhd as number);
-  const sign = fils < 0 ? '-' : '';
-  const abs = Math.abs(fils);
-  const whole = Math.floor(abs / FILS);
-  const frac = String(abs % FILS).padStart(3, '0');
-  const wholeStr = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return `${sign}${withCurrency ? 'BHD ' : ''}${wholeStr}.${frac}`;
+/** Left-to-right isolate and its closing mark, and a no-break space: invisible bidi helpers. */
+const LRI = String.fromCharCode(0x2066);
+const PDI = String.fromCharCode(0x2069);
+const NBSP = String.fromCharCode(0x00a0);
+
+export interface FormatMoneyOptions {
+  /** Add the currency: "BHD 1,234.500" in English, "1,234.500 د.ب" in Arabic. Default true. */
+  withCurrency?: boolean;
+  lang?: Lang;
 }
 
-function pct(fils: number, percent: number): number {
-  return Math.round((fils * percent) / 100);
+/**
+ * Format an amount with the currency's decimals: "BHD 1,234.500", "SAR 1,234.50". Digits are
+ * Latin in both languages (as in the customer app). In Arabic the number comes first, then the
+ * symbol, and the number is isolated left-to-right so a minus sign stays in front of it.
+ */
+export function formatMoney(
+  amount: number | string | null | undefined,
+  currency: CurrencyArg = DEFAULT_CURRENCY,
+  { withCurrency = true, lang = 'en' }: FormatMoneyOptions = {},
+): string {
+  const c = currencyInfo(currency);
+  const fils = roundToStep(toFils(amount), moneyStep(c));
+  const sign = fils < 0 ? '-' : '';
+  const abs = Math.abs(fils);
+  const whole = Math.floor(abs / FILS).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const frac = String((abs % FILS) / moneyStep(c)).padStart(c.decimals, '0');
+  const number = `${sign}${whole}.${frac}`;
+  if (lang === 'ar') {
+    const isolated = `${LRI}${number}${PDI}`;
+    return withCurrency ? `${isolated}${NBSP}${c.symbol.ar}` : isolated;
+  }
+  return withCurrency ? `${c.symbol.en} ${number}` : number;
+}
+
+/** `percent` of an amount in thousandths, rounded to the currency's step. */
+function pct(fils: number, percent: number, step: number): number {
+  return roundToStep((fils * percent) / 100, step);
 }
 
 export interface CalcLineInput {
@@ -56,8 +104,10 @@ export interface CalcOrderInput {
   orderDiscountValue?: number | null;
   vatRate: number; // e.g. 10
   pricesIncludeVat: boolean;
-  /** Pickup / delivery charge (BHD), added after discounts; VAT applies. Defaults to 0. */
+  /** Pickup / delivery charge, added after discounts; VAT applies. Defaults to 0. */
   serviceCharge?: number | null;
+  /** The shop's currency: every computed amount is rounded to its decimals. Defaults to BHD. */
+  currency?: CurrencyCode;
 }
 
 export interface CalcLineResult {
@@ -90,11 +140,13 @@ export function billableUnits(line: Pick<CalcLineInput, 'unit' | 'quantity' | 'a
 }
 
 export function calcOrder(input: CalcOrderInput): CalcOrderResult {
+  const step = moneyStep(input.currency);
+  const amount = (v: number | null | undefined) => roundToStep(toFils(v ?? 0), step);
   const lines: CalcLineResult[] = input.lines.map((l) => {
-    const gross = l.coveredByPackage ? 0 : Math.round(toFils(l.unitPrice) * billableUnits(l));
+    const gross = l.coveredByPackage ? 0 : roundToStep(toFils(l.unitPrice) * billableUnits(l), step);
     let discount = 0;
     if (l.discountType && l.discountValue) {
-      discount = l.discountType === 'PERCENT' ? pct(gross, Math.min(100, l.discountValue)) : toFils(l.discountValue);
+      discount = l.discountType === 'PERCENT' ? pct(gross, Math.min(100, l.discountValue), step) : amount(l.discountValue);
     }
     discount = Math.max(0, Math.min(discount, gross));
     return { gross, discount, net: gross - discount };
@@ -108,8 +160,8 @@ export function calcOrder(input: CalcOrderInput): CalcOrderResult {
   if (input.express && input.expressSurchargeValue > 0 && subtotal > 0) {
     expressSurcharge =
       input.expressSurchargeType === 'PERCENT'
-        ? pct(afterLines, input.expressSurchargeValue)
-        : toFils(input.expressSurchargeValue);
+        ? pct(afterLines, input.expressSurchargeValue, step)
+        : amount(input.expressSurchargeValue);
   }
 
   const base = afterLines + expressSurcharge;
@@ -117,23 +169,23 @@ export function calcOrder(input: CalcOrderInput): CalcOrderResult {
   if (input.orderDiscountType && input.orderDiscountValue) {
     orderDiscount =
       input.orderDiscountType === 'PERCENT'
-        ? pct(base, Math.min(100, input.orderDiscountValue))
-        : toFils(input.orderDiscountValue);
+        ? pct(base, Math.min(100, input.orderDiscountValue), step)
+        : amount(input.orderDiscountValue);
   }
   orderDiscount = Math.max(0, Math.min(orderDiscount, base));
 
-  const serviceCharge = Math.max(0, toFils(input.serviceCharge ?? 0));
+  const serviceCharge = Math.max(0, amount(input.serviceCharge));
   const afterDiscount = base - orderDiscount + serviceCharge;
   let netAmount: number;
   let vatAmount: number;
   let total: number;
   if (input.pricesIncludeVat) {
     total = afterDiscount;
-    vatAmount = Math.round((total * input.vatRate) / (100 + input.vatRate));
+    vatAmount = roundToStep((total * input.vatRate) / (100 + input.vatRate), step);
     netAmount = total - vatAmount;
   } else {
     netAmount = afterDiscount;
-    vatAmount = pct(netAmount, input.vatRate);
+    vatAmount = pct(netAmount, input.vatRate, step);
     total = netAmount + vatAmount;
   }
 
@@ -159,23 +211,28 @@ export function calcOrder(input: CalcOrderInput): CalcOrderResult {
 }
 
 /** VAT contained in a gross (VAT-inclusive) amount, proportional to an invoice. */
-export function vatShare(amount: number, invoiceVat: number, invoiceTotal: number): number {
+export function vatShare(amount: number, invoiceVat: number, invoiceTotal: number, currency?: CurrencyCode): number {
   const total = toFils(invoiceTotal);
   if (total === 0) return 0;
-  return fromFils(Math.round((toFils(amount) * toFils(invoiceVat)) / total));
+  return fromFils(roundToStep((toFils(amount) * toFils(invoiceVat)) / total, moneyStep(currency)));
 }
 
 /**
  * Split a wallet deduction between paid credit and bonus credit,
  * proportionally to the current balances.
  */
-export function splitWalletUse(amount: number, paidBalance: number, bonusBalance: number): { paid: number; bonus: number } {
+export function splitWalletUse(
+  amount: number,
+  paidBalance: number,
+  bonusBalance: number,
+  currency?: CurrencyCode,
+): { paid: number; bonus: number } {
   const a = toFils(amount);
   const p = Math.max(0, toFils(paidBalance));
   const b = Math.max(0, toFils(bonusBalance));
   const totalBal = p + b;
   if (a <= 0 || totalBal <= 0) return { paid: 0, bonus: 0 };
-  let paid = Math.round((a * p) / totalBal);
+  let paid = roundToStep((a * p) / totalBal, moneyStep(currency));
   paid = Math.min(paid, p);
   let bonus = a - paid;
   if (bonus > b) {
@@ -197,6 +254,6 @@ export function addBhd(a: number, b: number): number {
   return fromFils(toFils(a) + toFils(b));
 }
 
-export function mulBhd(a: number, factor: number): number {
-  return fromFils(Math.round(toFils(a) * factor));
+export function mulBhd(a: number, factor: number, currency?: CurrencyCode): number {
+  return fromFils(roundToStep(toFils(a) * factor, moneyStep(currency)));
 }

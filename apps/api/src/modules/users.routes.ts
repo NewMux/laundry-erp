@@ -39,7 +39,7 @@ export default async function usersRoutes(app: FastifyInstance) {
     const active = await app.tdb(req).user.count({ where: { isActive: true } });
     const max = maxUsersFor(a.tenant, a.tenant.plan);
     if (active >= max) {
-      throw new AppError(402, 'USER_LIMIT', `Your plan allows ${max} active users. Upgrade the plan or deactivate a user.`);
+      throw new AppError(402, 'USER_LIMIT', `Your plan allows ${max} active users. Upgrade the plan or deactivate a user.`, undefined, { key: 'USER_LIMIT', params: { max } });
     }
   }
 

@@ -9,11 +9,14 @@ import {
   can,
   endOfDay,
   fillTemplate,
-  formatBhd,
+  currencyInfo,
+  formatMoney,
+  shopText,
   fmtDateTime,
   hasCap,
   startOfDay,
   whatsappLink,
+  type DocLanguage,
   type PrintOrder,
 } from '@laundry/shared';
 import { anyPerm, audit, perm, requireTenant } from '../lib/context';
@@ -164,10 +167,34 @@ export async function loadOrderDetail(db: TenantDb, id: string) {
 }
 
 /** Data for printing the 80mm receipt and the item tags. */
-export async function buildPrintOrder(app: FastifyInstance, db: TenantDb, tenantId: string, orderId: string): Promise<PrintOrder> {
+/**
+ * An order as receipts and tags print it. In an Arabic document items and services carry their
+ * Arabic names (set in the price list), and both names in a bilingual one; a line whose item has no
+ * Arabic name keeps the name it was ordered under.
+ */
+export async function buildPrintOrder(app: FastifyInstance, db: TenantDb, tenantId: string, orderId: string, language: DocLanguage = 'en'): Promise<PrintOrder> {
   const o = await loadOrderDetail(db, orderId);
   if (!o || o.orderNo === null) throw notFound('Order');
-  const pieces = o.items.flatMap((it) => it.pieces.map((p) => ({ pieceNo: p.pieceNo, itemName: it.itemName, serviceName: it.serviceName, color: it.color })));
+  const arabicName = new Map<string, string>();
+  if (language !== 'en') {
+    const itemIds = o.items.map((it) => it.itemTypeId).filter((x): x is string => !!x);
+    const serviceIds = o.items.map((it) => it.serviceTypeId).filter((x): x is string => !!x);
+    const [items, services] = await Promise.all([
+      db.itemType.findMany({ where: { id: { in: itemIds } }, select: { id: true, nameAr: true } }),
+      db.serviceType.findMany({ where: { id: { in: serviceIds } }, select: { id: true, nameAr: true } }),
+    ]);
+    for (const x of [...items, ...services]) if (x.nameAr?.trim()) arabicName.set(x.id, x.nameAr.trim());
+  }
+  const named = (name: string, id: string | null) => {
+    const ar = id ? arabicName.get(id) : undefined;
+    if (!ar || ar === name) return name;
+    return language === 'ar' ? ar : `${name} / ${ar}`;
+  };
+  const lineNames = (it: { itemName: string; itemTypeId: string | null; serviceName: string; serviceTypeId: string | null }) => ({
+    itemName: named(it.itemName, it.itemTypeId),
+    serviceName: named(it.serviceName, it.serviceTypeId),
+  });
+  const pieces = o.items.flatMap((it) => it.pieces.map((p) => ({ pieceNo: p.pieceNo, ...lineNames(it), color: it.color })));
   pieces.sort((a, b) => a.pieceNo - b.pieceNo);
   const byMethod = new Map<string, number>();
   for (const p of o.payments) {
@@ -183,8 +210,7 @@ export async function buildPrintOrder(app: FastifyInstance, db: TenantDb, tenant
     customer: o.customer ? { name: o.customer.name, mobile: o.customer.mobile } : null,
     items: o.items.map((it) => ({
       lineNo: it.lineNo,
-      itemName: it.itemName,
-      serviceName: it.serviceName,
+      ...lineNames(it),
       unit: it.unit,
       quantity: it.quantity,
       area: it.area === null ? null : num(it.area),
@@ -484,7 +510,7 @@ export default async function ordersRoutes(app: FastifyInstance) {
   app.get('/:id/print', { preHandler: viewAny }, async (req) => {
     const a = requireTenant(req);
     const { id } = parse(z.object({ id: z.string() }), req.params);
-    const order = await buildPrintOrder(app, app.tdb(req), a.tenant.id, id);
+    const order = await buildPrintOrder(app, app.tdb(req), a.tenant.id, id, a.settings.documentLanguage);
     const priced = hasCap(a.perms, 'viewPrices');
     if (!hasCap(a.perms, 'viewCustomerPhone') && order.customer) order.customer.mobile = null;
     return {
@@ -495,6 +521,8 @@ export default async function ordersRoutes(app: FastifyInstance) {
         vatNumber: a.tenant.vatNumber,
         crNumber: a.tenant.crNumber,
         logoUrl: a.tenant.logoFileId ? `/api/files/${a.tenant.logoFileId}` : null,
+        currency: a.settings.currency,
+        language: a.settings.documentLanguage,
       },
       receipt: a.settings.receipt,
       tag: a.settings.tag,
@@ -529,21 +557,26 @@ export default async function ordersRoutes(app: FastifyInstance) {
     const o = await app.tdb(req).order.findFirst({ where: { id }, include: { customer: true } });
     if (!o || !o.customer) throw new AppError(400, 'NO_CUSTOMER', 'This order has no customer phone');
     const link = `${app.config.publicUrl}/api/documents/public/receipt/${receiptToken(app.config.appSecret, a.tenant.id, o.id)}.pdf`;
+    // Amounts in the shop's currency, written the way its messages are (Arabic only for Arabic messages).
+    const lang = a.settings.documentLanguage === 'ar' ? 'ar' : 'en';
     const values = {
       customer: o.customer.name,
       orderNo: o.orderNo,
       shop: a.tenant.name,
-      total: formatBhd(num(o.total)),
-      due: formatBhd(num(o.balanceDue)),
+      total: formatMoney(num(o.total), a.settings.currency, { lang }),
+      due: formatMoney(num(o.balanceDue), a.settings.currency, { lang }),
       expected: fmtDateTime(o.expectedAt),
       link,
     };
-    const tpl = type === 'ready' ? a.settings.whatsapp.orderReady : a.settings.whatsapp.receiptShare;
+    const tpl =
+      type === 'ready'
+        ? shopText(a.settings.whatsapp.orderReady, 'orderReady', a.settings.documentLanguage)
+        : shopText(a.settings.whatsapp.receiptShare, 'receiptShare', a.settings.documentLanguage);
     const text = fillTemplate(tpl, values);
     await app.tdb(req).orderEvent.create({
       data: { tenantId: a.tenant.id, orderId: o.id, type: 'WHATSAPP', note: type, userId: a.user.id, userName: a.user.name },
     });
-    return { url: whatsappLink(o.customer.mobile, text), text, link };
+    return { url: whatsappLink(o.customer.mobile, text, currencyInfo(a.settings.currency).country), text, link };
   });
 
 }

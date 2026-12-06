@@ -1,8 +1,10 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
-import { addBhd, endOfDay, formatMobile, fromFils, startOfDay, subBhd, sumBhd, toFils, type Module } from '@laundry/shared';
+import { addBhd, endOfDay, formatMobile, fromFils, moneyStep, roundToStep, startOfDay, subBhd, sumBhd, toFils, type Module } from '@laundry/shared';
+import { currentCurrency } from '../lib/request-context';
 import type { Table } from '../lib/excel';
 import { num } from '../lib/prisma';
-import { t } from '../lib/t';
+// Reports are written in the language of the request that runs them (X-Lang).
+import { requestT as t } from '../lib/t';
 
 export interface ReportParams {
   tenantId: string;
@@ -21,7 +23,8 @@ export interface ReportResult {
 
 export interface ReportDef {
   key: string;
-  title: string;
+  /** Translation key of the title (translated per request, in its language). */
+  titleKey: string;
   module: Module;
   group: 'sales' | 'finance' | 'staff';
   run: (prisma: PrismaClient, p: ReportParams) => Promise<ReportResult>;
@@ -253,7 +256,7 @@ export async function customerBalances(prisma: PrismaClient, p: ReportParams): P
     total: addBhd(num(c.walletPaid), num(c.walletBonus)),
   }));
   const pkgRows = pkgs.map((k) => {
-    const unearned = fromFils(Math.round((toFils(num(k.pricePaid)) * k.remainingItems) / Math.max(1, k.totalItems)));
+    const unearned = fromFils(roundToStep((toFils(num(k.pricePaid)) * k.remainingItems) / Math.max(1, k.totalItems), moneyStep(currentCurrency())));
     return { name: k.customer.name, package: k.name, remaining: k.remainingItems, total: k.totalItems, unearned, expires: k.expiresAt?.toISOString().slice(0, 10) ?? '' };
   });
   const liability = sumCol(rows, 'paid');
@@ -766,16 +769,16 @@ export async function productivity(prisma: PrismaClient, p: ReportParams): Promi
 }
 
 export const REPORTS: ReportDef[] = [
-  { key: 'profit-loss', title: t('rpt.profit_loss'), module: 'finance_reports', group: 'finance', run: profitLoss },
-  { key: 'sales-by-day', title: t('rpt.sales_by_day'), module: 'reports', group: 'sales', run: salesByDay },
-  { key: 'sales-by-item', title: t('rpt.sales_by_item_type'), module: 'reports', group: 'sales', run: (pr, p) => salesByLine(pr, p, 'itemName', t('rpt.sales_by_item_type')) },
-  { key: 'sales-by-service', title: t('rpt.sales_by_service'), module: 'reports', group: 'sales', run: (pr, p) => salesByLine(pr, p, 'serviceName', t('rpt.sales_by_service')) },
-  { key: 'sales-by-payment', title: t('rpt.sales_by_payment_method'), module: 'reports', group: 'sales', run: salesByPaymentMethod },
-  { key: 'sales-by-cashier', title: t('rpt.sales_by_cashier'), module: 'reports', group: 'sales', run: salesByCashier },
-  { key: 'expenses-by-category', title: t('rpt.expenses_by_category'), module: 'finance_reports', group: 'finance', run: expensesByCategory },
-  { key: 'outstanding', title: t('rpt.outstanding_credit_unpaid_orders'), module: 'reports', group: 'sales', run: outstanding },
-  { key: 'customer-balances', title: t('rpt.customer_balances_liability'), module: 'finance_reports', group: 'finance', run: customerBalances },
-  { key: 'vat', title: t('rpt.vat_report'), module: 'finance_reports', group: 'finance', run: vatReport },
-  { key: 'discounts-cancellations', title: t('rpt.discounts_cancellations'), module: 'reports', group: 'sales', run: discountsCancellations },
-  { key: 'productivity', title: t('rpt.staff_productivity'), module: 'reports', group: 'staff', run: productivity },
+  { key: 'profit-loss', titleKey: 'rpt.profit_loss', module: 'finance_reports', group: 'finance', run: profitLoss },
+  { key: 'sales-by-day', titleKey: 'rpt.sales_by_day', module: 'reports', group: 'sales', run: salesByDay },
+  { key: 'sales-by-item', titleKey: 'rpt.sales_by_item_type', module: 'reports', group: 'sales', run: (pr, p) => salesByLine(pr, p, 'itemName', t('rpt.sales_by_item_type')) },
+  { key: 'sales-by-service', titleKey: 'rpt.sales_by_service', module: 'reports', group: 'sales', run: (pr, p) => salesByLine(pr, p, 'serviceName', t('rpt.sales_by_service')) },
+  { key: 'sales-by-payment', titleKey: 'rpt.sales_by_payment_method', module: 'reports', group: 'sales', run: salesByPaymentMethod },
+  { key: 'sales-by-cashier', titleKey: 'rpt.sales_by_cashier', module: 'reports', group: 'sales', run: salesByCashier },
+  { key: 'expenses-by-category', titleKey: 'rpt.expenses_by_category', module: 'finance_reports', group: 'finance', run: expensesByCategory },
+  { key: 'outstanding', titleKey: 'rpt.outstanding_credit_unpaid_orders', module: 'reports', group: 'sales', run: outstanding },
+  { key: 'customer-balances', titleKey: 'rpt.customer_balances_liability', module: 'finance_reports', group: 'finance', run: customerBalances },
+  { key: 'vat', titleKey: 'rpt.vat_report', module: 'finance_reports', group: 'finance', run: vatReport },
+  { key: 'discounts-cancellations', titleKey: 'rpt.discounts_cancellations', module: 'reports', group: 'sales', run: discountsCancellations },
+  { key: 'productivity', titleKey: 'rpt.staff_productivity', module: 'reports', group: 'staff', run: productivity },
 ];

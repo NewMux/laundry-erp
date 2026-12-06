@@ -129,6 +129,8 @@ model User {
   failedLogins Int       @default(0)
   lockedUntil  DateTime?
   lastLoginAt  DateTime?
+  /// The user's own screen language ("en" or "ar"); unset follows the device they sign in on.
+  language     String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   sessions     Session[]

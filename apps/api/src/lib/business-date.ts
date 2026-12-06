@@ -19,5 +19,5 @@ export async function currentBusinessDate(db: Q, now = new Date()): Promise<stri
 /** Closed days are locked: no money movements may be added or changed on them. */
 export async function assertDayOpen(db: Q, date: string): Promise<void> {
   const c = await db.cashClosing.findFirst({ where: { businessDate: date }, select: { id: true } });
-  if (c) throw new AppError(409, 'DAY_CLOSED', `The day ${date} has been closed and is locked`);
+  if (c) throw new AppError(409, 'DAY_CLOSED', `The day ${date} has been closed and is locked`, undefined, { key: 'DAY_CLOSED_LOCKED', params: { date } });
 }

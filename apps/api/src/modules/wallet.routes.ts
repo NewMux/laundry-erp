@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { addBhd, subBhd, toFils, type PrintTopup } from '@laundry/shared';
+import { addBhd, formatMoney, roundMoney, subBhd, toFils, type PrintTopup } from '@laundry/shared';
 import { audit, perm, requireTenant } from '../lib/context';
 import { currentBusinessDate } from '../lib/business-date';
 import { AppError, notFound } from '../lib/errors';
@@ -225,7 +225,11 @@ export default async function walletRoutes(app: FastifyInstance) {
       if (orig.voidedAt) throw new AppError(409, 'ALREADY_VOIDED', 'This top-up was already cancelled');
       const amount = num(orig.amount);
       if (toFils(num(customer.walletPaid)) < toFils(amount)) {
-        throw new AppError(400, 'TOPUP_SPENT', `The customer has already used part of this top-up (paid balance is ${num(customer.walletPaid).toFixed(3)}). Use a refund or an adjustment instead`);
+        const balance = num(customer.walletPaid);
+        throw new AppError(400, 'TOPUP_SPENT', `The customer has already used part of this top-up (paid balance is ${formatMoney(balance, ctx.settings.currency, { withCurrency: false })}). Use a refund or an adjustment instead`, undefined, {
+          key: 'TOPUP_SPENT',
+          params: { balance },
+        });
       }
       const businessDate = await currentBusinessDate(tx);
       const receiptNo = await nextReceiptNo(tx, ctx.tenantId);
@@ -300,8 +304,8 @@ export default async function walletRoutes(app: FastifyInstance) {
     const r = await db.$transaction(async (tx) => {
       const before = await lockCustomer(tx, ctx, body.customerId);
       const w = await applyWalletDelta(tx, ctx, body.customerId, {
-        paidDelta: Math.round(body.paidDelta * 1000) / 1000,
-        bonusDelta: Math.round(body.bonusDelta * 1000) / 1000,
+        paidDelta: roundMoney(body.paidDelta, ctx.settings.currency),
+        bonusDelta: roundMoney(body.bonusDelta, ctx.settings.currency),
         type: 'ADJUSTMENT',
         reason: body.reason,
       });
@@ -330,7 +334,10 @@ export default async function walletRoutes(app: FastifyInstance) {
     const db = app.tdb(req);
     const r = await db.$transaction(async (tx) => {
       const c = await lockCustomer(tx, ctx, body.customerId);
-      if (body.amount > num(c.walletPaid)) throw new AppError(400, 'INSUFFICIENT_BALANCE', `Only ${num(c.walletPaid).toFixed(3)} of paid credit can be refunded`);
+      if (body.amount > num(c.walletPaid)) {
+        const amount = num(c.walletPaid);
+        throw new AppError(400, 'INSUFFICIENT_BALANCE', `Only ${formatMoney(amount, ctx.settings.currency, { withCurrency: false })} of paid credit can be refunded`, undefined, { key: 'REFUND_LIMIT', params: { amount } });
+      }
       const businessDate = await currentBusinessDate(tx);
       const receiptNo = await nextReceiptNo(tx, ctx.tenantId);
       const payment = await tx.payment.create({

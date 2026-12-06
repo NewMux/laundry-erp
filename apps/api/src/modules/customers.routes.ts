@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { addBhd, formatMobile, fromFils, hasCap, isValidMobile, normalizeMobile, toFils } from '@laundry/shared';
+import { addBhd, formatMobile, formatMoney, fromFils, hasCap, isValidMobile, normalizeMobile, toFils } from '@laundry/shared';
+import { currentCountry, currentCurrency } from '../lib/request-context';
 import { anyPerm, audit, perm, requireTenant } from '../lib/context';
 import { readSheet, tableToCsv, tablesToXlsx, type Table } from '../lib/excel';
 import { AppError, badRequest, notFound } from '../lib/errors';
@@ -15,8 +16,8 @@ import { currentBusinessDate } from '../lib/business-date';
 const mobileSchema = z
   .string()
   .trim()
-  .refine(isValidMobile, 'Enter a valid mobile number')
-  .transform((v) => normalizeMobile(v));
+  .refine((v) => isValidMobile(v, currentCountry()), 'Enter a valid mobile number')
+  .transform((v) => normalizeMobile(v, currentCountry()));
 
 const customerSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -130,13 +131,13 @@ export default async function customersRoutes(app: FastifyInstance) {
     const digits = (phone ?? '').replace(/\D/g, '');
     const where: Prisma.CustomerWhereInput = {};
     if (digits.length >= 3) {
-      const normalized = normalizeMobile(digits);
+      const normalized = normalizeMobile(digits, currentCountry());
       where.OR = [{ mobile: normalized }, { mobile: { contains: digits } }, { altPhone: { contains: digits } }];
     } else if (q && q.trim().length >= 2) {
       where.name = { contains: q.trim(), mode: 'insensitive' };
     } else return { customers: [] };
     const customers = await db.customer.findMany({ where, select: LIST_SELECT, take: 10, orderBy: { name: 'asc' } });
-    const exact = customers.find((c) => c.mobile === normalizeMobile(digits));
+    const exact = customers.find((c) => c.mobile === normalizeMobile(digits, currentCountry()));
     const ordered = exact ? [exact, ...customers.filter((c) => c !== exact)] : customers;
     return { customers: ordered.map((c) => maskPhone(req, c)) };
   });
@@ -146,7 +147,7 @@ export default async function customersRoutes(app: FastifyInstance) {
     const body = parse(customerSchema, req.body);
     const db = app.tdb(req);
     if (await db.customer.findFirst({ where: { mobile: body.mobile } })) {
-      throw new AppError(409, 'MOBILE_TAKEN', `A customer with mobile ${formatMobile(body.mobile)} already exists`);
+      throw new AppError(409, 'MOBILE_TAKEN', `A customer with mobile ${formatMobile(body.mobile)} already exists`, undefined, { key: 'MOBILE_TAKEN', params: { mobile: formatMobile(body.mobile) } });
     }
     if ((body.creditEnabled || body.creditLimit) && !a.perms.modules.customers?.includes('edit')) {
       body.creditEnabled = false;
@@ -181,7 +182,7 @@ export default async function customersRoutes(app: FastifyInstance) {
     const before = await db.customer.findFirst({ where: { id } });
     if (!before) throw notFound('Customer');
     if (body.mobile && body.mobile !== before.mobile && (await db.customer.findFirst({ where: { mobile: body.mobile } }))) {
-      throw new AppError(409, 'MOBILE_TAKEN', `A customer with mobile ${formatMobile(body.mobile)} already exists`);
+      throw new AppError(409, 'MOBILE_TAKEN', `A customer with mobile ${formatMobile(body.mobile)} already exists`, undefined, { key: 'MOBILE_TAKEN', params: { mobile: formatMobile(body.mobile) } });
     }
     const c = await db.customer.update({ where: { id }, data: body });
     if ((body.creditLimit !== undefined && num(before.creditLimit) !== body.creditLimit) || (body.creditEnabled !== undefined && before.creditEnabled !== body.creditEnabled)) {
@@ -262,7 +263,10 @@ export default async function customersRoutes(app: FastifyInstance) {
           orderBy: { createdAt: 'asc' },
         });
         const totalDue = orders.reduce((s, o) => s + toFils(num(o.balanceDue)), 0);
-        if (toFils(body.amount) > totalDue) throw badRequest(`Amount is more than the outstanding balance (${fromFils(totalDue).toFixed(3)})`);
+        if (toFils(body.amount) > totalDue) {
+          const amount = fromFils(totalDue);
+          throw badRequest(`Amount is more than the outstanding balance (${formatMoney(amount, currentCurrency(), { withCurrency: false })})`, undefined, { key: 'SETTLE_LIMIT', params: { amount } });
+        }
         const batchId = cryptoId();
         const receiptNo = await nextReceiptNo(tx, ctx.tenantId);
         const businessDate = await currentBusinessDate(tx);
@@ -390,11 +394,11 @@ export default async function customersRoutes(app: FastifyInstance) {
         errors.push({ row: i + 2, message: 'Name and mobile are required' });
         continue;
       }
-      if (!isValidMobile(mobileRaw)) {
+      if (!isValidMobile(mobileRaw, currentCountry())) {
         errors.push({ row: i + 2, message: `Invalid mobile "${mobileRaw}"` });
         continue;
       }
-      const mobile = normalizeMobile(mobileRaw);
+      const mobile = normalizeMobile(mobileRaw, currentCountry());
       if (existing.has(mobile)) {
         skipped++;
         continue;

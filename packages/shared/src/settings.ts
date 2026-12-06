@@ -1,15 +1,43 @@
 import './zod-env';
 import { z } from 'zod';
+import { CURRENCY_CODES, type Lang } from './currency';
+
+/** Language of what customers get (receipts, tags, invoices, statements, messages); "both" is English and Arabic. */
+export const DOC_LANGUAGES = ['en', 'ar', 'both'] as const;
+export type DocLanguage = (typeof DOC_LANGUAGES)[number];
+
+/**
+ * Default wording of the texts a shop can edit. Stored settings hold the English default until the
+ * shop changes it, so these are matched by value: an unchanged default is shown in the shop's
+ * documents language (see shopText), and anything the shop wrote is shown as written.
+ */
+export const DEFAULT_SHOP_TEXTS = {
+  receiptFooter: { en: 'Thank you for your visit!', ar: 'شكرًا لزيارتكم!' },
+  receiptTerms: {
+    en: 'Items not collected within 30 days may be donated. We are not responsible for items left in pockets.',
+    ar: 'القطع التي لا تُستلم خلال 30 يومًا قد يُتبرع بها. لسنا مسؤولين عن الأغراض المتروكة في الجيوب.',
+  },
+  orderReady: {
+    en: 'Dear {customer}, your order #{orderNo} at {shop} is ready for pickup. Amount due: {due}. Thank you!',
+    ar: 'عزيزنا {customer}، طلبك رقم {orderNo} لدى {shop} جاهز للاستلام. المبلغ المستحق: {due}. شكرًا لك!',
+  },
+  receiptShare: {
+    en: 'Dear {customer}, thank you for your order #{orderNo} at {shop}. Total: {total}. Expected ready: {expected}. Receipt: {link}',
+    ar: 'عزيزنا {customer}، شكرًا لطلبك رقم {orderNo} لدى {shop}. الإجمالي: {total}. موعد الجاهزية المتوقع: {expected}. الإيصال: {link}',
+  },
+  statementShare: {
+    en: 'Dear {customer}, please find your statement from {shop}: {link}',
+    ar: 'عزيزنا {customer}، تجد كشف حسابك لدى {shop} هنا: {link}',
+  },
+} as const satisfies Record<string, Record<Lang, string>>;
+export type ShopTextKey = keyof typeof DEFAULT_SHOP_TEXTS;
 
 /** Per-tenant settings, stored as JSON on the tenant. */
 export const receiptSettingsSchema = z.object({
   showLogo: z.boolean().default(true),
   header: z.string().max(500).default(''),
-  footer: z.string().max(500).default('Thank you for your visit!'),
-  terms: z
-    .string()
-    .max(2000)
-    .default('Items not collected within 30 days may be donated. We are not responsible for items left in pockets.'),
+  footer: z.string().max(500).default(DEFAULT_SHOP_TEXTS.receiptFooter.en),
+  terms: z.string().max(2000).default(DEFAULT_SHOP_TEXTS.receiptTerms.en),
   showVatNumber: z.boolean().default(true),
   showCustomerPhone: z.boolean().default(true),
   showDamageNotes: z.boolean().default(true),
@@ -40,15 +68,9 @@ export const invoiceSettingsSchema = z.object({
 });
 
 export const whatsappSettingsSchema = z.object({
-  orderReady: z
-    .string()
-    .max(1000)
-    .default('Dear {customer}, your order #{orderNo} at {shop} is ready for pickup. Amount due: {due}. Thank you!'),
-  receiptShare: z
-    .string()
-    .max(1000)
-    .default('Dear {customer}, thank you for your order #{orderNo} at {shop}. Total: {total}. Expected ready: {expected}. Receipt: {link}'),
-  statementShare: z.string().max(1000).default('Dear {customer}, please find your statement from {shop}: {link}'),
+  orderReady: z.string().max(1000).default(DEFAULT_SHOP_TEXTS.orderReady.en),
+  receiptShare: z.string().max(1000).default(DEFAULT_SHOP_TEXTS.receiptShare.en),
+  statementShare: z.string().max(1000).default(DEFAULT_SHOP_TEXTS.statementShare.en),
 });
 
 /** A time window drivers run in, e.g. 9–12 "Morning". Hours are Bahrain time. */
@@ -107,6 +129,9 @@ export type CustomerAppSettings = z.infer<typeof customerAppSettingsSchema>;
 export type AppSlot = z.infer<typeof appSlotSchema>;
 
 export const tenantSettingsSchema = z.object({
+  /** Currency of every amount in the shop (see currency.ts). Can't change once the shop has orders or payments. */
+  currency: z.enum(CURRENCY_CODES).default('BHD'),
+  documentLanguage: z.enum(DOC_LANGUAGES).default('en'),
   vatRate: z.number().min(0).max(100).default(10),
   pricesIncludeVat: z.boolean().default(false),
   expressSurchargeType: z.enum(['AMOUNT', 'PERCENT']).default('PERCENT'),
@@ -133,6 +158,17 @@ export function parseSettings(raw: unknown): TenantSettings {
   const r = tenantSettingsSchema.safeParse(raw ?? {});
   if (r.success) return r.data;
   return tenantSettingsSchema.parse({});
+}
+
+/**
+ * A text the shop can edit (receipt footer and terms, WhatsApp messages) in its documents language.
+ * The shop's own wording is returned as written; an unchanged default is given in Arabic, or in
+ * English and then Arabic, when the documents are in Arabic or in both languages.
+ */
+export function shopText(value: string, key: ShopTextKey, language: DocLanguage): string {
+  const d = DEFAULT_SHOP_TEXTS[key];
+  if (value !== d.en || language === 'en') return value;
+  return language === 'ar' ? d.ar : `${d.en}\n${d.ar}`;
 }
 
 /** Fill a message template like "Dear {customer}" with values. */

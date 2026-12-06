@@ -3,10 +3,13 @@ import {
   PIECE_RANK,
   calcOrder,
   expectedReadyAt,
+  formatMoney,
   fromFils,
   hasCap,
+  moneyStep,
   nextPieceStatus,
   orderStatusFromPieces,
+  roundToStep,
   splitWalletUse,
   stepsFor,
   subBhd,
@@ -110,10 +113,10 @@ export async function priceOrder(db: Q | TenantDb, ctx: Ctx, input: OrderInput):
     if (!service) throw new AppError(400, 'BAD_SERVICE', 'Unknown service type');
     const entry = priceMap.get(`${l.itemTypeId}:${l.serviceTypeId}`);
     if (!entry || !entry.isActive) {
-      throw new AppError(400, 'NO_PRICE', `${item.name} has no price for ${service.name}`);
+      throw new AppError(400, 'NO_PRICE', `${item.name} has no price for ${service.name}`, undefined, { key: 'NO_PRICE', params: { item: item.name, service: service.name } });
     }
     if (item.unit === 'SQM' && !(Number(l.area) > 0)) {
-      throw new AppError(400, 'AREA_REQUIRED', `Enter the size in m² for ${item.name}`);
+      throw new AppError(400, 'AREA_REQUIRED', `Enter the size in m² for ${item.name}`, undefined, { key: 'AREA_REQUIRED', params: { item: item.name } });
     }
     const listPrice = input.express && entry.expressPrice !== null ? num(entry.expressPrice) : num(entry.price);
     let unitPrice = listPrice;
@@ -157,14 +160,15 @@ export async function priceOrder(db: Q | TenantDb, ctx: Ctx, input: OrderInput):
     vatRate: s.vatRate,
     pricesIncludeVat: s.pricesIncludeVat,
     serviceCharge: input.serviceCharge ?? 0,
+    currency: s.currency,
   });
 
   if (totals.discountTotal > 0 && totals.discountPercent > ctx.perms.maxDiscountPercent + 0.001) {
-    throw new AppError(
-      403,
-      'DISCOUNT_LIMIT',
-      `Discount of ${totals.discountPercent.toFixed(1)}% is above your limit of ${ctx.perms.maxDiscountPercent}%`,
-    );
+    const pct = totals.discountPercent.toFixed(1);
+    throw new AppError(403, 'DISCOUNT_LIMIT', `Discount of ${pct}% is above your limit of ${ctx.perms.maxDiscountPercent}%`, undefined, {
+      key: 'DISCOUNT_LIMIT',
+      params: { pct, max: ctx.perms.maxDiscountPercent },
+    });
   }
 
   const maxHours = Math.max(...lines.map((l) => l.turnaround));
@@ -244,26 +248,31 @@ async function redeemPackages(tx: Q, ctx: Ctx, order: Order, p: PricedOrder, bus
   for (const [pkgId, { qty, line }] of byPkg) {
     const pkg = await tx.customerPackage.findFirst({ where: { id: pkgId } });
     if (!pkg || pkg.customerId !== order.customerId) throw new AppError(400, 'BAD_PACKAGE', 'Package not found for this customer');
-    if (pkg.kind !== 'ITEMS' || pkg.status !== 'ACTIVE') throw new AppError(400, 'BAD_PACKAGE', `Package "${pkg.name}" is not active`);
-    if (pkg.expiresAt && pkg.expiresAt < new Date()) throw new AppError(400, 'PACKAGE_EXPIRED', `Package "${pkg.name}" has expired`);
-    if (pkg.itemTypeId && pkg.itemTypeId !== line.input.itemTypeId) throw new AppError(400, 'BAD_PACKAGE', `Package "${pkg.name}" does not cover ${line.itemName}`);
+    if (pkg.kind !== 'ITEMS' || pkg.status !== 'ACTIVE') throw new AppError(400, 'BAD_PACKAGE', `Package "${pkg.name}" is not active`, undefined, { key: 'PACKAGE_INACTIVE', params: { name: pkg.name } });
+    if (pkg.expiresAt && pkg.expiresAt < new Date()) throw new AppError(400, 'PACKAGE_EXPIRED', `Package "${pkg.name}" has expired`, undefined, { key: 'PACKAGE_EXPIRED', params: { name: pkg.name } });
+    if (pkg.itemTypeId && pkg.itemTypeId !== line.input.itemTypeId) {
+      throw new AppError(400, 'BAD_PACKAGE', `Package "${pkg.name}" does not cover ${line.itemName}`, undefined, { key: 'PACKAGE_NOT_COVERED', params: { name: pkg.name, covers: line.itemName } });
+    }
     if (pkg.serviceTypeId && pkg.serviceTypeId !== line.input.serviceTypeId) {
-      throw new AppError(400, 'BAD_PACKAGE', `Package "${pkg.name}" does not cover ${line.serviceName}`);
+      throw new AppError(400, 'BAD_PACKAGE', `Package "${pkg.name}" does not cover ${line.serviceName}`, undefined, { key: 'PACKAGE_NOT_COVERED', params: { name: pkg.name, covers: line.serviceName } });
     }
     for (const l of p.lines) {
       if (l.input.customerPackageId === pkgId && (l.input.itemTypeId !== line.input.itemTypeId || l.input.serviceTypeId !== line.input.serviceTypeId)) {
-        throw new AppError(400, 'BAD_PACKAGE', `Package "${pkg.name}" covers one item and service only`);
+        throw new AppError(400, 'BAD_PACKAGE', `Package "${pkg.name}" covers one item and service only`, undefined, { key: 'PACKAGE_SINGLE', params: { name: pkg.name } });
       }
     }
     const updated = await tx.customerPackage.updateMany({
       where: { id: pkgId, remainingItems: { gte: qty } },
       data: { remainingItems: { decrement: qty } },
     });
-    if (updated.count !== 1) throw new AppError(400, 'PACKAGE_EMPTY', `Package "${pkg.name}" has only ${pkg.remainingItems} items left`);
+    if (updated.count !== 1) {
+      throw new AppError(400, 'PACKAGE_EMPTY', `Package "${pkg.name}" has only ${pkg.remainingItems} items left`, undefined, { key: 'PACKAGE_EMPTY', params: { name: pkg.name, left: pkg.remainingItems } });
+    }
     if (pkg.remainingItems - qty === 0) await tx.customerPackage.update({ where: { id: pkgId }, data: { status: 'EXHAUSTED' } });
 
     // Revenue for package pieces is recognised when they are used.
-    const revenue = fromFils(Math.round((toFils(num(pkg.pricePaid)) * qty) / Math.max(1, pkg.totalItems)));
+    const step = moneyStep(ctx.settings.currency);
+    const revenue = fromFils(roundToStep((toFils(num(pkg.pricePaid)) * qty) / Math.max(1, pkg.totalItems), step));
     const rate = ctx.settings.vatRate;
     await tx.payment.create({
       data: {
@@ -274,7 +283,7 @@ async function redeemPackages(tx: Q, ctx: Ctx, order: Order, p: PricedOrder, bus
         orderId: order.id,
         customerId: order.customerId,
         revenueAmount: revenue,
-        vatPortion: fromFils(Math.round((toFils(revenue) * rate) / (100 + rate))),
+        vatPortion: fromFils(roundToStep((toFils(revenue) * rate) / (100 + rate), step)),
         businessDate,
         note: `${qty} × ${pkg.name}`,
         reference: pkgId,
@@ -316,7 +325,7 @@ async function restorePackages(tx: Q, ctx: Ctx, orderId: string, businessDate: s
           orderId,
           customerId: pkg.customerId,
           revenueAmount: -revenue,
-          vatPortion: -fromFils(Math.round((toFils(revenue) * rate) / (100 + rate))),
+          vatPortion: -fromFils(roundToStep((toFils(revenue) * rate) / (100 + rate), moneyStep(ctx.settings.currency))),
           businessDate,
           note: `Returned ${qty} × ${pkg.name}`,
           reference: pkgId,
@@ -364,7 +373,7 @@ export async function applyOrderPayments(
     if (p.method === 'WALLET') {
       if (!order.customerId) throw new AppError(400, 'NO_CUSTOMER', 'Prepaid balance needs a customer');
       const c = await lockCustomer(tx, ctx, order.customerId);
-      const split = splitWalletUse(amount, num(c.walletPaid), num(c.walletBonus));
+      const split = splitWalletUse(amount, num(c.walletPaid), num(c.walletBonus), ctx.settings.currency);
       if (toFils(split.paid + split.bonus) < toFils(amount)) {
         throw new AppError(400, 'INSUFFICIENT_BALANCE', 'Not enough prepaid balance');
       }
@@ -384,7 +393,7 @@ export async function applyOrderPayments(
         walletPaidPortion: paidPortion,
         walletBonusPortion: bonusPortion,
         revenueAmount: revenue,
-        vatPortion: vatShare(revenue, num(order.vatAmount), num(order.total)),
+        vatPortion: vatShare(revenue, num(order.vatAmount), num(order.total), ctx.settings.currency),
         businessDate,
         batchId: opts.batchId ?? null,
         receiptNo: opts.receiptNo ?? null,
@@ -411,7 +420,7 @@ export async function applyOrderPayments(
       tenantId: ctx.tenantId,
       orderId: order.id,
       type: 'PAYMENT',
-      note: list.map((p) => `${p.method} ${fromFils(toFils(p.amount)).toFixed(3)}`).join(', '),
+      note: list.map((p) => `${p.method} ${formatMoney(p.amount, ctx.settings.currency, { withCurrency: false })}`).join(', '),
       userId: ctx.userId,
       userName: ctx.userName,
     },
@@ -432,7 +441,11 @@ async function assertCredit(tx: Q, ctx: Ctx, customerId: string | null | undefin
     });
     const outstanding = num(agg._sum.balanceDue);
     if (toFils(outstanding) + toFils(additional) > toFils(limit)) {
-      throw new AppError(400, 'CREDIT_LIMIT', `Credit limit exceeded (outstanding ${outstanding.toFixed(3)} of ${limit.toFixed(3)})`);
+      const amount = (v: number) => formatMoney(v, ctx.settings.currency, { withCurrency: false });
+      throw new AppError(400, 'CREDIT_LIMIT', `Credit limit exceeded (outstanding ${amount(outstanding)} of ${amount(limit)})`, undefined, {
+        key: 'CREDIT_LIMIT',
+        params: { outstanding, limit },
+      });
     }
   }
 }
@@ -558,7 +571,7 @@ export async function updateOrder(tx: Q, ctx: Ctx, orderId: string, input: Order
       tenantId: ctx.tenantId,
       orderId,
       type: 'EDITED',
-      note: `Total ${num(order.total).toFixed(3)} → ${priced.totals.total.toFixed(3)}`,
+      note: `Total ${formatMoney(num(order.total), ctx.settings.currency, { withCurrency: false })} → ${formatMoney(priced.totals.total, ctx.settings.currency, { withCurrency: false })}`,
       pieceCount: priced.pieceCount,
       userId: ctx.userId,
       userName: ctx.userName,
@@ -680,11 +693,17 @@ async function syncOrderStatus(tx: Q, ctx: Ctx, orderId: string) {
   return tx.order.update({ where: { id: orderId }, data });
 }
 
+/** "Order is on hold", with the reason when there is one. */
+function onHold(order: Pick<Order, 'holdReason'>) {
+  const reason = order.holdReason;
+  return new AppError(409, 'ON_HOLD', `Order is on hold${reason ? `: ${reason}` : ''}`, undefined, reason ? { key: 'ON_HOLD_REASON', params: { reason } } : { key: 'ON_HOLD' });
+}
+
 function assertWorkable(order: Order) {
   if (order.status === 'DRAFT') throw new AppError(409, 'DRAFT', 'This order is parked and has not been received yet');
   if (order.status === 'CANCELLED') throw new AppError(409, 'CANCELLED', 'This order is cancelled');
   if (order.status === 'DELIVERED') throw new AppError(409, 'DELIVERED', 'This order has already been delivered');
-  if (order.onHold) throw new AppError(409, 'ON_HOLD', `Order is on hold${order.holdReason ? `: ${order.holdReason}` : ''}`);
+  if (order.onHold) throw onHold(order);
 }
 
 /**
@@ -778,13 +797,14 @@ export async function deliverOrder(tx: Q, ctx: Ctx, orderId: string, pieceNos: n
   let order = await tx.order.findFirst({ where: { id: orderId } });
   if (!order) throw notFound('Order');
   if (order.status === 'DRAFT' || order.status === 'CANCELLED' || order.status === 'DELIVERED') assertWorkable(order);
-  if (order.onHold) throw new AppError(409, 'ON_HOLD', `Order is on hold${order.holdReason ? `: ${order.holdReason}` : ''}`);
+  if (order.onHold) throw onHold(order);
   if (payments.length) {
     await applyOrderPayments(tx, ctx, order, payments);
     order = await refreshPaymentState(tx, orderId);
   }
   if (num(order.balanceDue) > 0 && !order.onAccount && ctx.settings.requirePaymentBeforeDelivery) {
-    throw new AppError(409, 'BALANCE_DUE', `Collect the balance due (BHD ${num(order.balanceDue).toFixed(3)}) before delivery`);
+    const due = num(order.balanceDue);
+    throw new AppError(409, 'BALANCE_DUE', `Collect the balance due (${formatMoney(due, ctx.settings.currency)}) before delivery`, undefined, { key: 'BALANCE_DUE', params: { amount: due } });
   }
   if (order.onAccount && num(order.balanceDue) > 0) await assertCredit(tx, ctx, order.customerId, 0, orderId);
   const pieces = await tx.orderPiece.findMany({ where: { orderId, status: { not: 'DELIVERED' } }, orderBy: { pieceNo: 'asc' } });
@@ -792,7 +812,8 @@ export async function deliverOrder(tx: Q, ctx: Ctx, orderId: string, pieceNos: n
   if (!selected.length) throw new AppError(400, 'NO_PIECES', 'No pieces selected for delivery');
   const notReady = selected.filter((p) => p.status !== 'READY');
   if (notReady.length) {
-    throw new AppError(409, 'NOT_READY', `Pieces not ready yet: ${notReady.map((p) => p.pieceNo).join(', ')}`);
+    const list = notReady.map((p) => p.pieceNo).join(', ');
+    throw new AppError(409, 'NOT_READY', `Pieces not ready yet: ${list}`, undefined, { key: 'NOT_READY', params: { pieces: list } });
   }
   const now = new Date();
   await tx.orderPiece.updateMany({

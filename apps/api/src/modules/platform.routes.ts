@@ -136,7 +136,10 @@ export default async function platformRoutes(app: FastifyInstance) {
       template: body.template,
       planCode: body.planCode,
       trialDays: body.trialDays,
+      currency: body.currency,
+      documentLanguage: body.documentLanguage,
       owner: { name: body.owner.name, username: body.owner.username, email: body.owner.email ?? null, password: body.owner.password },
+      settings: body.vatRate !== undefined ? { vatRate: body.vatRate } : undefined,
     });
     return { tenant: { id: tenant.id, slug: tenant.slug } };
   });
