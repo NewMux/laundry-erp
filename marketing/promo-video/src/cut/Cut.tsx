@@ -110,7 +110,7 @@ const CURRENCIES = [
 ] as const;
 
 /** Lets the narrated cut's scenes play inside a shot: a timeline whose marks sit at the given frames. */
-function asScene(base: Timeline, from: number, d: number, id: string, marks: Record<string, number> = {}, span = d): { tl: Timeline; scene: { id: string; start: number; end: number } } {
+export function asScene(base: Timeline, from: number, d: number, id: string, marks: Record<string, number> = {}, span = d): { tl: Timeline; scene: { id: string; start: number; end: number } } {
   const start = from / 30;
   const m: Timeline['marks'] = { ...base.marks };
   for (const [k, f] of Object.entries(marks)) m[k] = { i: 0, start: (from + f) / 30, end: (from + f + 6) / 30 };

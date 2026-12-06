@@ -3,3 +3,6 @@ out/
 .remotion/
 # capture and mix intermediates (premaster, stems, raw prints)
 scripts/.raw/
+# licensed or downloaded documentary assets (stock clips, archive photos, music, sound effects):
+# fetched by scripts/fetch-doc-assets.mjs, never committed
+public/doc/

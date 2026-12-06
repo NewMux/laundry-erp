@@ -1,6 +1,6 @@
 # Ghassla promo video
 
-A promo for Ghassla and the Ghassla app, in English (67 s) and Arabic (87 s), in the style of a narrated "story edit":
+A promo for Ghassla and the Ghassla app, in three edits: the documentary cut (below, 52 s), a fast cut, and the first narrated version, in English (67 s) and Arabic (87 s), in the style of a narrated "story edit":
 a black-and-white problem act, three numbered moves, the product doing each one, a logo reveal and a call to action.
 Built in code with [Remotion](https://www.remotion.dev), from real footage of the product.
 
@@ -13,6 +13,54 @@ Built in code with [Remotion](https://www.remotion.dev), from real footage of th
 The Arabic cut is the same film, made in Arabic rather than subtitled. It has its own narration, Arabic captions (Readex Pro, with the
 emphasised words in Amiri), the web app and customer app filmed in Arabic (right to left, with Arabic receipts, tags, documents
 and WhatsApp message), and Arabic handwriting (Aref Ruqaa) on the paper props.
+
+## The documentary cut
+
+The main edit now: an editorial short film in the style of a story edit (`src/doc/Doc.tsx`). 74 shots in 52 seconds, told in
+on-screen words over music and real sound, with no narration:
+
+1. **A hundred years of laundries:** public-domain photographs from 1890 to 1958 (steam laundries, a 1918 counter stacked with
+   parcels, a 1902 typing pool, switchboards, a 1958 delivery van), with film flicker, gate weave and dust.
+2. **The problem:** the Gulf's cities at night, then paper tickets, lost shirts, ringing phones, debts in a notebook.
+3. **The drop:** the Ghassla logo lands on the music's drop at 0:16.
+4. **Four chapters** with serif titles, as in the reference: *#1 The counter* (the 1918 counter cuts to Ghassla's), *#2 The
+   tag*, *#3 The message*, then a pause in the music before *#4 The money*.
+5. **The Gulf:** Arabic and English, six currencies, one system, and the end card.
+
+| Output | Size | For |
+|---|---|---|
+| `out/ghassla-doc-vertical.mp4` · `-ar` | 1080×1920 | Reels, TikTok, Shorts, WhatsApp Status: the film framed with a headline |
+| `out/ghassla-doc-film.mp4` · `-ar` | 1440×1080 (4:3) | The film itself, the reference's aspect: YouTube, LinkedIn, the website |
+
+Every cut sits on the music's 120 BPM grid (a beat is 15 frames): the music starts 16.02 s into the track so its drop lands
+on frame 480, its pause on frame 915 and its biggest hit on frame 960.
+
+### Sources and licences
+
+The assets are listed in `src/doc/assets.json`, downloaded into `public/doc/` and never committed. They are licensed for use
+in the video, not for redistribution.
+
+- **Archive photographs:** Library of Congress, each marked "No known restrictions on publication" (National Photo Company,
+  Detroit Publishing, Harris & Ewing, U.S. News & World Report and others). Photographs marked as possibly restricted were left out.
+- **Stock footage:** Mixkit, under the Mixkit Stock Video Free License (commercial use, no attribution).
+- **Music:** "Sparta" by Arulo, Mixkit, under the Mixkit Stock Music Free License.
+- **Sound effects:** Epidemic Sound recordings through the Higgsfield connector (`search_sound_effects`, then
+  `download_sound_effect`). Each download covers one track in one video, so every video, Arabic and English each, gets
+  its own download into `public/doc/audio/sfx-<lang>/`. The ids are in `src/doc/assets.json`.
+
+### Make it again
+
+```bash
+npm run doc:fetch                 # footage, photographs, music
+# sound effects: download each id in src/doc/assets.json with the Higgsfield connector, once per video,
+# into public/doc/audio/sfx-en/ and sfx-ar/ under the names used in src/doc/sfx.json
+npm run doc:mix                   # needs numpy and soundfile: mixes and masters to -14 LUFS
+npm run render:doc                # the 4:3 film, then the vertical version that frames it
+npm run render:doc:ar
+```
+
+The cue sheet for the sound is `src/doc/sfx.json` (frame, sound, start in the file, length, gain). The shots, their words in
+both languages and their treatment are the `SHOTS` list in `src/doc/Doc.tsx`.
 
 ## The fast cut
 
