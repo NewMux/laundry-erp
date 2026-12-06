@@ -1,0 +1,5 @@
+node_modules/
+out/
+.remotion/
+# capture and mix intermediates (premaster, stems, raw prints)
+scripts/.raw/
