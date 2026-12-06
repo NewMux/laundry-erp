@@ -1,6 +1,6 @@
 # Ghassla promo video
 
-A promo for Ghassla and the Ghassla app, in three edits: the documentary cut (below, 52 s), a fast cut, and the first narrated version, in English (67 s) and Arabic (87 s), in the style of a narrated "story edit":
+A promo for Ghassla and the Ghassla app, in four edits: the narrated documentary (below, 64 s), the documentary cut (52 s, no narration), a fast cut, and the first narrated version, in English (67 s) and Arabic (87 s), in the style of a narrated "story edit":
 a black-and-white problem act, three numbered moves, the product doing each one, a logo reveal and a call to action.
 Built in code with [Remotion](https://www.remotion.dev), from real footage of the product.
 
@@ -13,6 +13,34 @@ Built in code with [Remotion](https://www.remotion.dev), from real footage of th
 The Arabic cut is the same film, made in Arabic rather than subtitled. It has its own narration, Arabic captions (Readex Pro, with the
 emphasised words in Amiri), the web app and customer app filmed in Arabic (right to left, with Arabic receipts, tags, documents
 and WhatsApp message), and Arabic handwriting (Aref Ruqaa) on the paper props.
+
+## The narrated documentary
+
+The documentary cut told by a narrator (`src/doc/Narrated.tsx`): 64 s in English and 70 s in Arabic, with the cuts and the
+captions on his words, as in a story edit. It shares its shots, footage and look with the documentary cut below.
+
+| Output | Size | For |
+|---|---|---|
+| `out/ghassla-narrated-vertical.mp4` · `-ar` | 1080×1920 | Reels, TikTok, Shorts, WhatsApp Status |
+
+- **Narration:** ElevenLabs, model `eleven_v4`: "Michael – Deep, Documentary Narrator" in English and "Yousuf – Cinematic
+  Emirati Narrator" in Arabic. The takes and their word timings are `assets/voice/doc-narration-{en,ar}.*`.
+- **Timing:** `scripts/doc_cues.py` turns the word timings into `src/doc/cues-{en,ar}.json`. Each shot starts two frames
+  before its cue word (the cue words are listed in `src/doc/cues.json` for both languages), and the captions are the
+  narration a phrase at a time, revealed word by word as it is spoken. Words listed under `serif` in `cues.json` set
+  their phrase in the serif italic.
+- **Music:** "Masking the Masters" by Eugenio Mininni (Mixkit, Mixkit Stock Music Free License), started so that its lift
+  lands on the cut to the logo ("This is Ghassla"), 5 LU under the voice in the pauses and ducked a further 6 dB while
+  the narrator speaks.
+- **Sound effects:** the same Epidemic Sound recordings, placed on the narration's cue words (`src/doc/narrated-sfx.json`),
+  downloaded again for these videos into `public/doc/audio/sfx-narr-{en,ar}/`.
+
+```bash
+npm run narrated:cues             # after a new take: cue frames and captions from the word timings
+npm run narrated:mix              # needs numpy, scipy, soundfile and pyloudnorm
+npm run render:narrated           # the 4:3 film (video only), then the vertical with the mix
+npm run render:narrated:ar
+```
 
 ## The documentary cut
 

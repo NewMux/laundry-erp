@@ -1,4 +1,4 @@
-// Downloads the documentary's stock footage, archive photographs and music into public/doc/ (git-ignored).
+// Downloads the documentary's stock footage, archive photographs and music (both cuts) into public/doc/ (git-ignored).
 // node scripts/fetch-doc-assets.mjs
 // The sound effects come from Epidemic Sound through the Higgsfield connector, one download per video: see README.
 import fs from 'node:fs';
@@ -20,7 +20,7 @@ async function get(url, out) {
 const jobs = [
   ...manifest.clips.map((c) => [c.url, `clips/${c.id}.mp4`]),
   ...manifest.archive.map((a) => [a.url, `archive/${a.id}.jpg`]),
-  [manifest.music.url, `audio/${manifest.music.file}`],
+  ...manifest.music.map((m) => [m.url, `audio/${m.file}`]),
 ];
 for (const [url, rel] of jobs) {
   try {

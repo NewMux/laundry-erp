@@ -15,6 +15,10 @@
     "doc:fetch": "node scripts/fetch-doc-assets.mjs",
     "doc:mix": "python3 scripts/doc_mix.py en && python3 scripts/doc_mix.py ar",
     "render:doc": "remotion render DocFilm out/ghassla-doc-film.mp4 && cp out/ghassla-doc-film.mp4 public/doc/film-en.mp4 && remotion render DocVertical out/ghassla-doc-vertical.mp4",
+    "narrated:cues": "python3 scripts/doc_cues.py",
+    "narrated:mix": "python3 scripts/narrated_mix.py en && python3 scripts/narrated_mix.py ar",
+    "render:narrated": "remotion render NarratedFilm public/doc/narrated-film-en.mp4 --muted && remotion render NarratedVertical out/ghassla-narrated-vertical.mp4",
+    "render:narrated:ar": "remotion render NarratedFilmAr public/doc/narrated-film-ar.mp4 --muted && remotion render NarratedVerticalAr out/ghassla-narrated-vertical-ar.mp4",
     "render:doc:ar": "remotion render DocFilmAr out/ghassla-doc-film-ar.mp4 && cp out/ghassla-doc-film-ar.mp4 public/doc/film-ar.mp4 && remotion render DocVerticalAr out/ghassla-doc-vertical-ar.mp4",
     "typecheck": "tsc --noEmit"
   },

@@ -56,6 +56,12 @@
    "license": "Mixkit Stock Video Free License"
   },
   {
+   "id": "20849",
+   "title": "Industrial washing machine",
+   "url": "https://assets.mixkit.co/videos/20849/20849-720.mp4",
+   "license": "Mixkit Stock Video Free License"
+  },
+  {
    "id": "21333",
    "title": "Person writing a letter with a typewriter",
    "url": "https://assets.mixkit.co/videos/21333/21333-720.mp4",
@@ -119,6 +125,12 @@
    "id": "42039",
    "title": "View from inside a car in night traffic",
    "url": "https://assets.mixkit.co/videos/42039/42039-720.mp4",
+   "license": "Mixkit Stock Video Free License"
+  },
+  {
+   "id": "45923",
+   "title": "Close up of a tall stack of papers on a desk",
+   "url": "https://assets.mixkit.co/videos/45923/45923-720.mp4",
    "license": "Mixkit Stock Video Free License"
   },
   {
@@ -200,6 +212,14 @@
    "rights": "No known restrictions on publication."
   },
   {
+   "id": "812d9c",
+   "title": "[Richmond Steam Laundry, Richmond Virginia]",
+   "date": "1899-01-01",
+   "item": "https://www.loc.gov/item/90706962/",
+   "url": "https://tile.loc.gov/storage-services/service/pnp/cph/3b40000/3b45000/3b45100/3b45127v.jpg",
+   "rights": "No known restrictions on publication."
+  },
+  {
    "id": "935532",
    "title": "Empire steam laundry",
    "date": "1890-01-01",
@@ -264,13 +284,24 @@
    "rights": "No known restrictions on publication."
   }
  ],
- "music": {
-  "file": "sparta.mp3",
-  "title": "Sparta",
-  "artist": "Arulo",
-  "url": "https://assets.mixkit.co/music/370/370.mp3",
-  "license": "Mixkit Stock Music Free License"
- },
+ "music": [
+  {
+   "file": "sparta.mp3",
+   "title": "Sparta",
+   "artist": "Arulo",
+   "url": "https://assets.mixkit.co/music/370/370.mp3",
+   "license": "Mixkit Stock Music Free License",
+   "for": "the documentary cut"
+  },
+  {
+   "file": "masking-the-masters.mp3",
+   "title": "Masking the Masters",
+   "artist": "Eugenio Mininni",
+   "url": "https://assets.mixkit.co/music/552/552.mp3",
+   "license": "Mixkit Stock Music Free License",
+   "for": "the narrated documentary"
+  }
+ ],
  "sfx": {
   "source": "Epidemic Sound, through the Higgsfield connector (search_sound_effects, then download_sound_effect once per video)",
   "ids": {

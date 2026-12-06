@@ -18,8 +18,8 @@ import { type Lang, SceneContext, TIMELINES, TimelineContext, useScene } from '.
  * on one. The drop lands on frame 480, the music stops for a breath around frame 915, and the biggest hit is frame 960.
  */
 const FPS = 30;
-type T2 = { en: string; ar: string };
-const t = (en: string, ar: string): T2 => ({ en, ar });
+export type T2 = { en: string; ar: string };
+export const t = (en: string, ar: string): T2 => ({ en, ar });
 
 type Grade = 'bw' | 'doc' | 'night' | 'tech' | 'warm' | 'none';
 const GRADE: Record<Grade, string> = {
@@ -33,9 +33,9 @@ const GRADE: Record<Grade, string> = {
 
 const DESK = { w: 2880, h: 1800 };
 /** A 4:3 window `w` wide into a still, from (x, y). */
-const r43 = (x: number, y: number, w: number): Rect => ({ x, y, w, h: Math.round((w * 3) / 4) });
+export const r43 = (x: number, y: number, w: number): Rect => ({ x, y, w, h: Math.round((w * 3) / 4) });
 
-type V =
+export type V =
   | { k: 'clip'; id: string; at: number; grade?: Grade; zoom?: [number, number]; fx?: number; fy?: number }
   | { k: 'photo'; id: string; w: number; h: number; rect?: Rect; zoom?: [number, number]; fx?: number; fy?: number; grade?: Grade }
   | { k: 'ui'; src: string; w: number; h: number; from: Rect; to?: Rect; mirror?: boolean; raw?: boolean }
@@ -49,13 +49,15 @@ type V =
   | { k: 'collage' }
   | { k: 'cta' };
 
-type Shot = {
+export type Shot = {
   d: number;
   v: V;
   text?: T2;
   serif?: boolean;
   /** A chapter title over the picture: "#1 The counter". */
   chapter?: { n: string; title: T2 };
+  /** Show the chapter title for this many frames, then fade it and lift the dim (default: the whole shot). */
+  chapterFor?: number;
   /** Archive look: flicker, gate weave, dust. */
   archive?: boolean;
   fx?: ('flash' | 'glitch' | 'invert')[];
@@ -69,9 +71,9 @@ type Shot = {
   at?: 'side' | 'bottom';
 };
 
-const photo = (id: string, w: number, h: number, extra: Partial<Extract<V, { k: 'photo' }>> = {}): V => ({ k: 'photo', id, w, h, ...extra });
-const clip = (id: string, at: number, extra: Partial<Extract<V, { k: 'clip' }>> = {}): V => ({ k: 'clip', id, at, ...extra });
-const ui = (src: string, from: Rect, to?: Rect, extra: Partial<Extract<V, { k: 'ui' }>> = {}): V => ({ k: 'ui', src, ...DESK, from, to, mirror: true, ...extra });
+export const photo = (id: string, w: number, h: number, extra: Partial<Extract<V, { k: 'photo' }>> = {}): V => ({ k: 'photo', id, w, h, ...extra });
+export const clip = (id: string, at: number, extra: Partial<Extract<V, { k: 'clip' }>> = {}): V => ({ k: 'clip', id, at, ...extra });
+export const ui = (src: string, from: Rect, to?: Rect, extra: Partial<Extract<V, { k: 'ui' }>> = {}): V => ({ k: 'ui', src, ...DESK, from, to, mirror: true, ...extra });
 
 export const SHOTS: Shot[] = [
   // ── A hundred years of laundries ──
@@ -483,8 +485,18 @@ const CtaView: React.FC<{ d: number }> = ({ d }) => {
 };
 
 /** The words: one to four at a time, in the middle of the frame. Sans for the telling, serif italic for the weight. */
-const Words: React.FC<{ text: string; serif?: boolean; ar: boolean; wait?: number; ink?: Shot['ink']; at?: Shot['at'] }> = ({ text, serif, ar, wait = 0, ink, at }) => {
-  const frame = useCurrentFrame() - wait;
+export const Words: React.FC<{ text: string; serif?: boolean; ar: boolean; wait?: number; ink?: Shot['ink']; at?: Shot['at']; age?: number; reveal?: number[] }> = ({
+  text,
+  serif,
+  ar,
+  wait = 0,
+  ink,
+  at,
+  age,
+  reveal,
+}) => {
+  const now = useCurrentFrame();
+  const frame = age ?? now - wait;
   if (frame < 0) return null;
   const p = tween(frame, 0, 3, 0, 1, OUT);
   const latin = /^[A-Za-z0-9 .,'’“”?:-]+$/.test(text);
@@ -501,9 +513,9 @@ const Words: React.FC<{ text: string; serif?: boolean; ar: boolean; wait?: numbe
       <div
         style={{
           maxWidth: at === 'side' ? '30%' : '86%',
-          background: plate ? 'rgba(8,8,8,0.82)' : undefined,
-          padding: plate ? '10px 26px 14px' : undefined,
-          borderRadius: plate ? 12 : undefined,
+          background: plate && !reveal ? 'rgba(8,8,8,0.82)' : undefined,
+          padding: plate && !reveal ? '10px 26px 14px' : undefined,
+          borderRadius: plate && !reveal ? 12 : undefined,
           textAlign: 'center',
           direction: arabic ? 'rtl' : 'ltr',
           fontFamily: font,
@@ -519,7 +531,27 @@ const Words: React.FC<{ text: string; serif?: boolean; ar: boolean; wait?: numbe
           textWrap: 'balance',
         }}
       >
-        {text}
+        {reveal
+          ? text.split(' ').map((w, k, all) => (
+              <span
+                key={k}
+                style={{
+                  opacity: tween(frame, reveal[k] ?? 0, (reveal[k] ?? 0) + 2, 0, 1),
+                  // on a plate, each word carries its own piece of the bar, so the bar grows as the words are spoken
+                  background: plate ? 'rgba(8,8,8,0.82)' : undefined,
+                  paddingTop: plate ? '0.06em' : undefined,
+                  paddingBottom: plate ? '0.12em' : undefined,
+                  paddingInlineStart: plate ? (k === 0 ? '0.3em' : 0) : undefined,
+                  paddingInlineEnd: plate ? (k === all.length - 1 ? '0.3em' : 0) : undefined,
+                  boxDecorationBreak: 'clone',
+                  WebkitBoxDecorationBreak: 'clone',
+                }}
+              >
+                {k ? ' ' : ''}
+                {w}
+              </span>
+            ))
+          : text}
       </div>
     </AbsoluteFill>
   );
@@ -580,7 +612,7 @@ const ArchiveFx: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   );
 };
 
-const ShotView: React.FC<{ shot: Shot; from: number }> = ({ shot, from }) => {
+export const ShotView: React.FC<{ shot: Shot; from: number }> = ({ shot, from }) => {
   const frame = useCurrentFrame();
   const base = React.useContext(TimelineContext);
   const ar = base.lang === 'ar';
@@ -612,14 +644,21 @@ const ShotView: React.FC<{ shot: Shot; from: number }> = ({ shot, from }) => {
     );
   }
   if (shot.archive) picture = <ArchiveFx>{picture}</ArchiveFx>;
-  const dimmed = shot.dim ? <AbsoluteFill style={{ filter: `brightness(${shot.dim})` }}>{picture}</AbsoluteFill> : picture;
+  const hold = shot.chapterFor;
+  const lift = hold ? tween(frame, hold - 6, hold, 0, 1) : 0;
+  const dimNow = shot.dim ? shot.dim + (Math.min(1, shot.dim + 0.3) - shot.dim) * lift : 0;
+  const dimmed = shot.dim ? <AbsoluteFill style={{ filter: `brightness(${dimNow})` }}>{picture}</AbsoluteFill> : picture;
   const text = shot.text ? (ar ? shot.text.ar : shot.text.en) : null;
   return (
     <TimelineContext.Provider value={tl}>
       <SceneContext.Provider value={scene}>
         <AbsoluteFill style={{ scale: v.k === 'cta' ? 1 : punch, overflow: 'hidden', filter: glitch && frame % 2 === 0 ? 'invert(1) contrast(1.4)' : undefined }}>
           {dimmed}
-          {shot.chapter ? <Chapter n={shot.chapter.n} title={ar ? shot.chapter.title.ar : shot.chapter.title.en} ar={ar} /> : null}
+          {shot.chapter && (!hold || frame < hold) ? (
+            <AbsoluteFill style={{ opacity: 1 - lift }}>
+              <Chapter n={shot.chapter.n} title={ar ? shot.chapter.title.ar : shot.chapter.title.en} ar={ar} />
+            </AbsoluteFill>
+          ) : null}
           {text ? <Words text={text} serif={shot.serif} ar={ar} wait={shot.wait} ink={shot.ink} at={shot.at} /> : null}
           {glitch ? (
             <AbsoluteFill style={{ mixBlendMode: 'difference' }}>
@@ -676,8 +715,9 @@ export const DocFilm: React.FC<{ lang?: Lang; audio?: boolean }> = ({ lang = 'en
  * The vertical version: the rendered 4:3 film (public/doc/film-<lang>.mp4) in the middle of a 9:16 frame, with a
  * masthead above and the brand below. The film is rendered first because its scenes lay out for its own 1440×1080 frame.
  */
-export const DocVertical: React.FC<{ lang?: Lang }> = ({ lang = 'en' }) => {
+export const DocVertical: React.FC<{ lang?: Lang; film?: string; audio?: string }> = ({ lang = 'en', film, audio }) => {
   const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
   const ar = lang === 'ar';
   const T = STR[lang];
   const filmW = 1080;
@@ -685,7 +725,7 @@ export const DocVertical: React.FC<{ lang?: Lang }> = ({ lang = 'en' }) => {
   const top = 560;
   const title = ar ? 'كيف تُدار أفضل المغاسل في الخليج' : 'How the best laundries in the Gulf run';
   const titleIn = tween(frame, 0, 10, 0, 1, BACK);
-  const progress = frame / DOC_FRAMES;
+  const progress = frame / durationInFrames;
   return (
     <AbsoluteFill style={{ background: '#050505' }}>
       <div style={{ position: 'absolute', left: 70, right: 70, top: 150, direction: ar ? 'rtl' : 'ltr', color: '#fff' }}>
@@ -706,13 +746,13 @@ export const DocVertical: React.FC<{ lang?: Lang }> = ({ lang = 'en' }) => {
         </div>
       </div>
       <div style={{ position: 'absolute', left: 0, top, width: filmW, height: filmH, overflow: 'hidden', background: '#000' }}>
-        <OffthreadVideo src={staticFile(`doc/film-${lang}.mp4`)} muted style={{ width: filmW, height: filmH }} />
+        <OffthreadVideo src={staticFile(film ?? `doc/film-${lang}.mp4`)} muted style={{ width: filmW, height: filmH }} />
       </div>
       <div style={{ position: 'absolute', left: 0, top: top + filmH, height: 4, width: filmW * progress, background: C.blue }} />
       <div style={{ position: 'absolute', left: 70, right: 70, top: top + filmH + 60, direction: ar ? 'rtl' : 'ltr', fontFamily: SANS, color: '#fff', opacity: 0.55, fontSize: 30 }}>
         ghassla.com · {T.ctaPill}
       </div>
-      <Audio src={staticFile(`doc/audio/mix-${lang}.wav`)} />
+      <Audio src={staticFile(audio ?? `doc/audio/mix-${lang}.wav`)} />
     </AbsoluteFill>
   );
 };
