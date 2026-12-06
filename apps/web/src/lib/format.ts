@@ -1,4 +1,4 @@
-import { DEFAULT_CURRENCY, bhDate, currencyInfo, fmtDate, fmtDateTime, formatMobile, formatMoney, latinDigits, roundMoney, type CurrencyCode } from '@laundry/shared';
+import { DEFAULT_CURRENCY, bhDate, currencyInfo, fmtDate, fmtDateTime, formatMobile, formatMoney, latinDigits, normalizeMobile, roundMoney, type CurrencyCode } from '@laundry/shared';
 import { currentLang } from '../i18n';
 
 let shopCurrency: CurrencyCode = DEFAULT_CURRENCY;
@@ -19,7 +19,11 @@ export const money = (v: number | string | null | undefined, withCurrency = fals
 export const withCurrency = (v: number | string | null | undefined) => money(v, true);
 export const date = (d: string | Date | null | undefined) => fmtDate(d ?? null);
 export const dateTime = (d: string | Date | null | undefined) => fmtDateTime(d ?? null);
-export const phone = (m: string | null | undefined) => formatMobile(m ?? '');
+/** A phone number for display; kept as one left-to-right run on an Arabic screen ("+973 3311 2233", not "2233 3311 973+"). */
+export const phone = (m: string | null | undefined) => {
+  const s = formatMobile(m ?? '');
+  return s && currentLang() === 'ar' ? `\u2066${s}\u2069` : s;
+};
 export const today = () => bhDate();
 
 const ARABIC_UNITS = { m: 'د', h: 'س', d: 'ي' } as const;
@@ -59,4 +63,21 @@ export function plainNumber(v: string): string {
 export function parseMoney(v: string | number): number {
   const n = typeof v === 'number' ? v : Number(plainNumber(String(v)).replace(/[^\d.-]/g, ''));
   return Number.isFinite(n) ? roundMoney(n, shopCurrency) : 0;
+}
+
+/** An arrow pointing the way the screen reads: "→", or "←" in Arabic. */
+export const forward = () => (currentLang() === 'ar' ? '←' : '→');
+/** An arrow pointing back: "←", or "→" in Arabic. */
+export const backward = () => (currentLang() === 'ar' ? '→' : '←');
+
+/** A phone number with the shop country's code (local numbers typed at the counter). */
+export const normalizePhone = (v: string) => normalizeMobile(v, currencyInfo(shopCurrency).country);
+
+/**
+ * A name the shop started with (a built-in role, a starter item category) in the screen language.
+ * Names the shop typed itself have no translation and are shown as typed.
+ */
+export function builtInName(t: (key: string, opts: Record<string, unknown>) => string, group: 'roles' | 'categories', name: string | null | undefined): string {
+  if (!name) return '';
+  return t(`${group}.${name}`, { defaultValue: name, nsSeparator: false });
 }

@@ -6,7 +6,9 @@ import clsx from 'clsx';
 import { LogOut, Plus, Search, ShieldCheck } from 'lucide-react';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { date, dateTime, money } from '../../lib/format';
+import type { CurrencyCode, DocLanguage } from '@laundry/shared';
+import { date, dateTime, money, withCurrency } from '../../lib/format';
+import { CurrencySelect, DocumentLanguageSelect } from '../../components/RegionSelects';
 import { useDebounced } from '../../lib/hooks';
 import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Modal, MoneyInput, Select, Stat, Switch, Tabs, Textarea } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -317,7 +319,7 @@ function CreateTenantModal({ open, onClose }: { open: boolean; onClose: () => vo
   const { t } = useTranslation();
   const qc = useQueryClient();
   const plans = useQuery({ queryKey: ['platform-plans'], queryFn: () => api.get('/api/platform/plans'), enabled: open });
-  const [v, setV] = useState({ name: '', slug: '', phone: '', ownerName: '', username: 'owner', email: '', password: '', planCode: 'business', trialDays: '14', template: 'standard' });
+  const [v, setV] = useState({ name: '', slug: '', phone: '', ownerName: '', username: 'owner', email: '', password: '', planCode: 'business', trialDays: '14', template: 'standard', currency: 'BHD' as CurrencyCode, documentLanguage: 'en' as DocLanguage });
   const m = useMutation({
     mutationFn: () =>
       api.post('/api/platform/tenants', {
@@ -326,6 +328,8 @@ function CreateTenantModal({ open, onClose }: { open: boolean; onClose: () => vo
         template: v.template,
         planCode: v.planCode,
         trialDays: Number(v.trialDays) || 0,
+        currency: v.currency,
+        documentLanguage: v.documentLanguage,
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['platform-tenants'] });
@@ -376,6 +380,12 @@ function CreateTenantModal({ open, onClose }: { open: boolean; onClose: () => vo
             <option value="empty">{t('admin.templates.empty')}</option>
           </Select>
         </Field>
+        <Field label={t('settings.currency')} hint={t('settings.currencyHint')}>
+          <CurrencySelect value={v.currency} onChange={(currency) => setV({ ...v, currency })} />
+        </Field>
+        <Field label={t('settings.documentLanguage')}>
+          <DocumentLanguageSelect value={v.documentLanguage} onChange={(documentLanguage) => setV({ ...v, documentLanguage })} />
+        </Field>
       </div>
       <div className="mt-3">
         <ErrorBox error={m.error} />
@@ -411,7 +421,7 @@ function Plans() {
       <div className="grid gap-3 md:grid-cols-3">
         {(q.data?.plans ?? []).map((p: any) => (
           <Card key={p.id} title={p.name} actions={<Button size="sm" variant="ghost" onClick={() => setEditing({ ...p, priceMonthly: String(p.priceMonthly) })}>{t('common.edit')}</Button>}>
-            <div className="text-3xl font-bold">BHD {money(p.priceMonthly)}</div>
+            <div className="text-3xl font-bold">{withCurrency(p.priceMonthly)}</div>
             <ul className="mt-2 space-y-1 text-sm text-slate-600">
               <li>
                 {t('admin.maxUsers')}: <b>{p.maxUsers}</b>

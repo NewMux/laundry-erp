@@ -102,7 +102,7 @@ export default function BoardPage() {
                               aria-label={t('orders.advance')}
                               title={t('orders.advance')}
                             >
-                              <ArrowRight className="size-4" />
+                              <ArrowRight className="size-4 rtl:-scale-x-100" />
                             </button>
                           ) : null
                         }

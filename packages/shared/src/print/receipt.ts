@@ -54,6 +54,14 @@ function moneyFor(shop: PrintShop) {
   };
 }
 
+/**
+ * The size of an area-priced item: "2.5 m²", or "2.5 متر مربع" in Arabic (a "²" would drift away from
+ * an Arabic unit). Bilingual documents keep the short form.
+ */
+export function areaLabel(area: number | null | undefined, language: PrintShop['language'], t: TFn): string {
+  return language === 'ar' ? t('print.area', { area: area ?? 0 }) : `${area ?? 0} m²`;
+}
+
 /** Figures with spaces in them (phone numbers, date and time) keep their order inside Arabic text. */
 const ltr = (s: string) => `<span dir="ltr">${esc(s)}</span>`;
 
@@ -86,7 +94,7 @@ export function renderReceiptHtml(
   const footer = shopText(s.footer, 'receiptFooter', language);
   const itemsRows = o.items
     .map((it) => {
-      const qty = it.unit === 'SQM' ? t('print.area', { area: it.area ?? 0 }) : String(it.quantity);
+      const qty = it.unit === 'SQM' ? areaLabel(it.area, language, t) : String(it.quantity);
       const extra = [it.color, it.brand].filter(Boolean).join(', ');
       const dmg = s.showDamageNotes && (it.damage.length || it.damageNotes)
         ? `<div class="dmg dir">⚠ ${esc(it.damage.map((d) => t(`damage.${d}`)).join(', '))}${it.damageNotes ? ` — ${esc(it.damageNotes)}` : ''}</div>`

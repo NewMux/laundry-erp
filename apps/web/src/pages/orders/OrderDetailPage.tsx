@@ -23,6 +23,7 @@ import { PIECE_STATUSES, waitingOutside } from '@laundry/shared';
 import { api, openFile } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { dateTime, money, phone, STATUS_COLOR } from '../../lib/format';
+import { useCatalog } from '../../lib/catalog';
 import { printOrder } from '../../lib/print';
 import { Badge, Button, Card, ErrorBox, Field, Loading, Modal, PageHeader, Select, Textarea } from '../../components/ui';
 import { OrderFlags, PaymentBadge, StatusBadge } from '../../components/orders';
@@ -41,7 +42,11 @@ const PIECE_BG: Record<string, string> = {
 
 export default function OrderDetailPage() {
   const { id } = useParams();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // An order keeps the names it was taken under (English); an Arabic screen shows the price list's Arabic names.
+  const catalog = useCatalog();
+  const shownName = (kind: 'items' | 'services', id: string | null | undefined, name: string) =>
+    (i18n.language === 'ar' && id && catalog.data?.[kind].find((x) => x.id === id)?.name) || name;
   const { can, hasCap, readOnly } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
@@ -119,7 +124,7 @@ export default function OrderDetailPage() {
       <PageHeader
         back={
           <button onClick={() => navigate(-1)} className="mb-1 flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
-            <ArrowLeft className="size-4" /> {t('common.back')}
+            <ArrowLeft className="size-4 rtl:-scale-x-100" /> {t('common.back')}
           </button>
         }
         title={
@@ -186,7 +191,7 @@ export default function OrderDetailPage() {
           </Button>
         )}
         {active && !readOnly && can('tracking', 'edit') && !o.onHold && o.status !== 'READY' && (
-          <Button icon={<ArrowRight className="size-4" />} loading={action.isPending && action.variables?.path === 'advance'} onClick={() => action.mutate({ path: 'advance', body: { pieceNos: selected.length ? selected : null } })}>
+          <Button icon={<ArrowRight className="size-4 rtl:-scale-x-100" />} loading={action.isPending && action.variables?.path === 'advance'} onClick={() => action.mutate({ path: 'advance', body: { pieceNos: selected.length ? selected : null } })}>
             {t('orders.advance')}
           </Button>
         )}
@@ -257,11 +262,11 @@ export default function OrderDetailPage() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="font-semibold">
-                        {it.quantity}× {it.itemName}
-                        {it.unit === 'SQM' && <span className="font-normal text-slate-500"> · {it.area} m²</span>}
+                        {it.quantity}× {shownName('items', it.itemTypeId, it.itemName)}
+                        {it.unit === 'SQM' && <span className="font-normal text-slate-500"> · {t('print.area', { area: it.area })}</span>}
                       </div>
                       <div className="text-sm text-slate-600">
-                        {it.serviceName}
+                        {shownName('services', it.serviceTypeId, it.serviceName)}
                         {it.color && ` · ${it.color}`}
                         {it.brand && ` · ${it.brand}`}
                       </div>

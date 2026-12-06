@@ -17,7 +17,7 @@ import {
   whatsappLink,
   type TFn,
 } from '@laundry/shared';
-import { renderReceiptHtml } from '@laundry/shared/print';
+import { areaLabel, renderReceiptHtml } from '@laundry/shared/print';
 import { anyPerm, perm, requireTenant, scopedDb } from '../lib/context';
 import { signToken, verifyToken } from '../lib/crypto';
 import { forbidden, notFound } from '../lib/errors';
@@ -39,7 +39,7 @@ function sendPdf(reply: FastifyReply, pdf: Buffer, filename: string, download = 
 /** A document's translator: the shop's documents language unless the document asked for another. */
 const docT = (shop: PdfShop): TFn => translator(shop.language ?? 'en');
 
-async function invoiceData(db: TenantDb, orderId: string, t: TFn): Promise<InvoiceData> {
+async function invoiceData(db: TenantDb, orderId: string, t: TFn, language: PdfShop['language']): Promise<InvoiceData> {
   const o = await loadOrderDetail(db, orderId);
   if (!o || o.orderNo === null) throw notFound('Order');
   const tenant = await db.order.findFirstOrThrow({ where: { id: orderId }, select: { tenant: { select: { settings: true } } } });
@@ -67,7 +67,7 @@ async function invoiceData(db: TenantDb, orderId: string, t: TFn): Promise<Invoi
       lineNo: it.lineNo,
       description: `${it.itemName} — ${it.serviceName}${it.customerPackageId ? ` (${t('pdf.package')})` : ''}${it.color ? `, ${it.color}` : ''}`,
       quantity: it.quantity,
-      unitLabel: it.unit === 'SQM' ? t('print.area', { area: num(it.area) }) : String(it.quantity),
+      unitLabel: it.unit === 'SQM' ? areaLabel(num(it.area), language, t) : String(it.quantity),
       unitPrice: num(it.unitPrice),
       discount: num(it.discountAmount),
       net: num(it.lineTotal),
@@ -180,7 +180,7 @@ export default async function documentsRoutes(app: FastifyInstance) {
     if (!hasCap(a.perms, 'viewPrices')) throw forbidden();
     const { orderId } = parse(z.object({ orderId: z.string() }), req.params);
     const shop = await pdfShop(app, a.tenant.id);
-    const d = await invoiceData(app.tdb(req), orderId, docT(shop));
+    const d = await invoiceData(app.tdb(req), orderId, docT(shop), shop.language);
     const pdf = await renderPdf(taxInvoiceHtml(shop, d, docT(shop)));
     return sendPdf(reply, pdf, `invoice-${d.orderNo}`);
   });

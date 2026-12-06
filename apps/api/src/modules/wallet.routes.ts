@@ -282,6 +282,8 @@ export default async function walletRoutes(app: FastifyInstance) {
         vatNumber: a.tenant.vatNumber,
         crNumber: a.tenant.crNumber,
         logoUrl: a.tenant.logoFileId ? `/api/files/${a.tenant.logoFileId}` : null,
+        currency: a.settings.currency,
+        language: a.settings.documentLanguage,
       },
       settings: a.settings.receipt,
     };

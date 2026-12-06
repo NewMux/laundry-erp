@@ -65,8 +65,8 @@ export const STANDARD_ITEMS: ItemSeed[] = [
   { name: 'Duvet', nameAr: 'لحاف', imageKey: 'duvet', category: 'Household', prices: row(3.0, null, 4.0, 2.5) },
   { name: 'Pillow', nameAr: 'وسادة', imageKey: 'pillow', category: 'Household', prices: row(1.0, null, null, 0.8) },
   { name: 'Towel', nameAr: 'منشفة', imageKey: 'towel', category: 'Household', prices: row(0.3, null, null, 0.25) },
-  { name: 'Curtain (per m²)', nameAr: 'ستارة (لكل م²)', imageKey: 'curtain', category: 'Household', unit: 'SQM', prices: row(0.8, 0.4, 1.2, 0.6) },
-  { name: 'Carpet (per m²)', nameAr: 'سجاد (لكل م²)', imageKey: 'carpet', category: 'Household', unit: 'SQM', prices: row(null, null, 1.5, 1.0) },
+  { name: 'Curtain (per m²)', nameAr: 'ستارة (لكل متر مربع)', imageKey: 'curtain', category: 'Household', unit: 'SQM', prices: row(0.8, 0.4, 1.2, 0.6) },
+  { name: 'Carpet (per m²)', nameAr: 'سجاد (لكل متر مربع)', imageKey: 'carpet', category: 'Household', unit: 'SQM', prices: row(null, null, 1.5, 1.0) },
 ];
 
 const DRY_CLEANER_KEYS = ['thobe', 'ghutra', 'bisht', 'shirt', 'trousers', 'suit', 'jacket', 'coat', 'abaya', 'dress', 'skirt', 'blouse', 'sweater', 'tie', 'wedding_dress', 'curtain'];

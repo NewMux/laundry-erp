@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { BarChart3, FileSpreadsheet, FileText } from 'lucide-react';
 import { api, openFile, qs } from '../../lib/api';
-import { money } from '../../lib/format';
+import { backward, money } from '../../lib/format';
 import { Button, Card, Empty, ErrorBox, Loading, PageHeader, Stat } from '../../components/ui';
 import { DateRange, presetRange, type Preset } from '../../components/DateRange';
 import { useToast } from '../../components/toast';
@@ -97,7 +97,7 @@ export default function ReportsPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <button className="text-sm text-brand-700 lg:hidden" onClick={() => navigate('/reports')}>
-                    ← {t('reports.title')}
+                    {backward()} {t('reports.title')}
                   </button>
                   <h2 className="text-lg font-bold">{data.data?.title ?? current.title}</h2>
                   {data.data?.subtitle && <p className="text-sm text-slate-500">{data.data.subtitle}</p>}

@@ -3,11 +3,12 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { Bell, Clock, KeyRound, LogOut, Menu, ShieldAlert, UserRound, Users, WifiOff, X, Lock } from 'lucide-react';
+import { Bell, Clock, KeyRound, Languages, LogOut, Menu, ShieldAlert, UserRound, Users, WifiOff, X, Lock } from 'lucide-react';
 import { parseScan } from '@laundry/shared';
 import { api } from '../lib/api';
-import { useAuth } from '../lib/auth';
-import { dateTime } from '../lib/format';
+import { currentLang } from '../i18n';
+import { useAuth, useSwitchLanguage } from '../lib/auth';
+import { builtInName, dateTime } from '../lib/format';
 import { feedback, useBarcodeScanner, useOnline } from '../lib/hooks';
 import { NAV, allowed } from '../lib/nav';
 import { CurbsideBanner } from './curbside';
@@ -271,6 +272,8 @@ function AlertsBell() {
 function UserMenu() {
   const { t } = useTranslation();
   const { me } = useAuth();
+  const switchLanguage = useSwitchLanguage();
+  const otherLang = currentLang() === 'ar' ? 'en' : 'ar';
   const qc = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
@@ -309,7 +312,7 @@ function UserMenu() {
         </div>
         <div className="hidden text-start md:block">
           <div className="max-w-[160px] truncate text-sm font-semibold leading-tight bidi">{me?.user?.name}</div>
-          <div className="text-[11px] leading-tight text-slate-500">{me?.role?.name}</div>
+          <div className="text-[11px] leading-tight text-slate-500">{builtInName(t, 'roles', me?.role?.name)}</div>
         </div>
       </button>
       {open && (
@@ -318,7 +321,7 @@ function UserMenu() {
           <div className="absolute end-0 z-50 mt-1 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
             <div className="border-b border-slate-100 px-3 py-2 md:hidden">
               <div className="truncate text-sm font-semibold bidi">{me?.user?.name}</div>
-              <div className="text-xs text-slate-500">{me?.role?.name}</div>
+              <div className="text-xs text-slate-500">{builtInName(t, 'roles', me?.role?.name)}</div>
             </div>
             {!me?.supportMode && (
               <>
@@ -333,6 +336,10 @@ function UserMenu() {
                 </MenuItem>
               </>
             )}
+            {/* The other language, named in itself, so it can be found from either. */}
+            <MenuItem icon={<Languages className="size-4" />} onClick={() => { setOpen(false); void switchLanguage(otherLang); }}>
+              <span lang={otherLang}>{t(`shell.languages.${otherLang}`)}</span>
+            </MenuItem>
             <MenuItem icon={<LogOut className="size-4" />} onClick={logout}>
               {t('shell.logout')}
             </MenuItem>

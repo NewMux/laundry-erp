@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import type { TenantSettings } from '@laundry/shared';
+import { CurrencySelect, DocumentLanguageSelect } from '../../components/RegionSelects';
 import { Button, Card, Field, Input, Loading, Select, Switch, Textarea } from '../../components/ui';
 import { useSettingsForm } from './useSettings';
 
 /** VAT / express / operations preferences, or the WhatsApp message templates. */
 export default function PreferencesSettings({ section }: { section: 'pricing' | 'messages' }) {
   const { t } = useTranslation();
-  const { settings: s, setSettings, save, canEdit } = useSettingsForm();
+  const { q, settings: s, setSettings, save, canEdit } = useSettingsForm();
   if (!s) return <Loading />;
   const set = (patch: Partial<TenantSettings>) => setSettings({ ...s, ...patch });
   const num = (v: string) => (v === '' ? 0 : Number(v));
@@ -35,7 +36,29 @@ export default function PreferencesSettings({ section }: { section: 'pricing' | 
     );
   }
 
+  // Fixed once the shop has orders, payments or expenses: their amounts are in this currency.
+  const currencyLocked = !!q.data?.currencyLocked;
   return (
+    <div className="space-y-4">
+    <Card title={t('settings.languageCurrency')}>
+      <fieldset disabled={!canEdit} className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('settings.currency')} hint={t(currencyLocked ? 'settings.currencyLocked' : 'settings.currencyHint')}>
+            <CurrencySelect value={s.currency} onChange={(currency) => set({ currency })} disabled={currencyLocked} />
+          </Field>
+          <Field label={t('settings.documentLanguage')} hint={t('settings.documentLanguageHint')}>
+            <DocumentLanguageSelect value={s.documentLanguage} onChange={(documentLanguage) => set({ documentLanguage })} />
+          </Field>
+        </div>
+        {canEdit && (
+          <div>
+            <Button loading={save.isPending} onClick={() => save.mutate(s)}>
+              {t('common.save')}
+            </Button>
+          </div>
+        )}
+      </fieldset>
+    </Card>
     <Card title={t('settings.pricing')}>
       <fieldset disabled={!canEdit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -80,5 +103,6 @@ export default function PreferencesSettings({ section }: { section: 'pricing' | 
         )}
       </fieldset>
     </Card>
+    </div>
   );
 }

@@ -64,7 +64,7 @@ export default function EmployeeDetailPage() {
       <PageHeader
         back={
           <button onClick={() => navigate(-1)} className="mb-1 flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
-            <ArrowLeft className="size-4" /> {t('common.back')}
+            <ArrowLeft className="size-4 rtl:-scale-x-100" /> {t('common.back')}
           </button>
         }
         title={<span className="bidi">{e.name}</span>}

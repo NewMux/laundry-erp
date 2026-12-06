@@ -75,7 +75,8 @@ export function TrendChart({
   for (let i = 1; i < ends.length; i++) if (ends[i].yy - ends[i - 1].yy < 14) ends[i].yy = ends[i - 1].yy + 14;
 
   return (
-    <div>
+    // Time runs left to right on the chart in Arabic too; the legend and labels keep their own direction.
+    <div dir="ltr">
       <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-slate-600">
         {series.map((s) => (
           <span key={s.key} className="flex items-center gap-1.5">

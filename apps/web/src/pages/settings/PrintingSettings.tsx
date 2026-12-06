@@ -1,15 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Info, Printer } from 'lucide-react';
-import type { PrintOrder, ReceiptSettings, TagSettings } from '@laundry/shared';
+import type { DocLanguage, PrintOrder, ReceiptSettings, TagSettings } from '@laundry/shared';
 import { renderReceiptHtml, renderTagsHtml } from '@laundry/shared/print';
-import i18n from '../../i18n';
 import { useAuth } from '../../lib/auth';
-import { printHtml } from '../../lib/print';
+import { docTranslator, printHtml } from '../../lib/print';
 import { Button, Card, Checkbox, Field, Input, Loading, Select, Tabs, Textarea } from '../../components/ui';
 import { useSettingsForm } from './useSettings';
-
-const tr = (k: string, v?: Record<string, unknown>) => i18n.t(k, v as Record<string, unknown>) as string;
 
 const SAMPLE: PrintOrder = {
   orderNo: 1042,
@@ -44,6 +41,17 @@ const SAMPLE: PrintOrder = {
   qrLink: 'https://example.com/r/demo',
 };
 
+/** The sample order with its item names as the shop's documents show them. */
+function sampleIn(language: DocLanguage): PrintOrder {
+  const names: Record<string, string> = { Thobe: 'ثوب', Ghutra: 'غترة', 'Wash & Iron': 'غسيل وكي' };
+  const name = (en: string) => (language === 'ar' ? names[en] : language === 'both' ? `${en} / ${names[en]}` : en);
+  return {
+    ...SAMPLE,
+    items: SAMPLE.items.map((it) => ({ ...it, itemName: name(it.itemName), serviceName: name(it.serviceName) })),
+    pieces: SAMPLE.pieces.map((pc) => ({ ...pc, itemName: name(pc.itemName), serviceName: name(pc.serviceName) })),
+  };
+}
+
 export default function PrintingSettings() {
   const { t } = useTranslation();
   const { me } = useAuth();
@@ -65,7 +73,11 @@ export default function PrintingSettings() {
   const tg = s.tag;
   const setR = (patch: Partial<ReceiptSettings>) => setSettings({ ...s, receipt: { ...r, ...patch } });
   const setT = (patch: Partial<TagSettings>) => setSettings({ ...s, tag: { ...tg, ...patch } });
-  const preview = tab === 'tags' ? renderTagsHtml(shop, SAMPLE, tg, tr, [1, 4]) : renderReceiptHtml(shop, SAMPLE, r, tr);
+  // As it will print: in the documents language and currency being edited, before they are saved.
+  const previewShop = { ...shop, currency: s.currency, language: s.documentLanguage };
+  const tr = docTranslator(s.documentLanguage);
+  const sample = sampleIn(s.documentLanguage);
+  const preview = tab === 'tags' ? renderTagsHtml(previewShop, sample, tg, tr, [1, 4]) : renderReceiptHtml(previewShop, sample, r, tr);
   const receiptFlags: (keyof ReceiptSettings)[] = ['showLogo', 'showVatNumber', 'showCustomerPhone', 'showDamageNotes', 'showQr', 'showItemPrices', 'showExpectedDate', 'showWalletBalance', 'showCashier'];
   const tagFlags: (keyof TagSettings)[] = ['showCustomerName', 'showService', 'showColor', 'showExpectedDate'];
 

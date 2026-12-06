@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { BookUser, Phone, UserPlus, UserRound, Wallet, X } from 'lucide-react';
-import { normalizeMobile } from '@laundry/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { money, phone } from '../../lib/format';
+import { money, normalizePhone, phone } from '../../lib/format';
 import { useDebounced } from '../../lib/hooks';
 import { Badge, Button, ErrorBox, Input } from '../../components/ui';
 
@@ -100,7 +99,7 @@ export function CustomerBar({
       setError(e);
       return;
     }
-    const exact = found.find((c: { mobile?: string }) => c.mobile === normalizeMobile(digits));
+    const exact = found.find((c: { mobile?: string }) => c.mobile === normalizePhone(digits));
     if (exact) return void pick(exact.id);
     if (found.length === 1 && digits.length >= 8) return void pick(found[0].id);
     if (digits.length >= 8) setCreating(true);
@@ -174,6 +173,7 @@ export function CustomerBar({
           <Input
             ref={inputRef}
             type="tel"
+            dir="ltr"
             inputMode="tel"
             className="h-12 ps-10 text-lg"
             placeholder={t('pos.searchPhone')}
@@ -205,14 +205,14 @@ export function CustomerBar({
               {c.mobile && <span className="text-sm text-slate-500">{phone(c.mobile)}</span>}
             </button>
           ))}
-          {!creating && dq.length >= 8 && !list.some((c) => c.mobile === normalizeMobile(dq)) && (
+          {!creating && dq.length >= 8 && !list.some((c) => c.mobile === normalizePhone(dq)) && (
             <button onClick={() => setCreating(true)} className="flex w-full items-center gap-3 px-4 py-3 text-start text-brand-700 hover:bg-brand-50">
               <UserPlus className="size-5" />
               <span className="font-semibold">{t('pos.newCustomer')}</span>
-              <span className="text-sm text-slate-500">{phone(normalizeMobile(dq))}</span>
+              <span className="text-sm text-slate-500">{phone(normalizePhone(dq))}</span>
             </button>
           )}
-          {creating && !list.some((c) => c.mobile === normalizeMobile(q)) && (
+          {creating && !list.some((c) => c.mobile === normalizePhone(q)) && (
             <form
               className="space-y-2 p-3"
               onSubmit={(e) => {
@@ -221,7 +221,7 @@ export function CustomerBar({
               }}
             >
               <div className="text-sm font-semibold">
-                {t('pos.newCustomer')} · {phone(normalizeMobile(q))}
+                {t('pos.newCustomer')} · {phone(normalizePhone(q))}
               </div>
               <div className="flex gap-2">
                 <Input ref={nameRef} className="h-11 bidi" placeholder={t('customers.name')} value={name} onChange={(e) => setName(e.target.value)} required />

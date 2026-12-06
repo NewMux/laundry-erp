@@ -195,7 +195,7 @@ describe('Arabic', () => {
     expect(ar).toContain('9.20');
     const both = taxInvoiceHtml({ ...shop, language: 'both' }, d, translator('both'));
     expect(both).toContain('<html lang="en" dir="ltr">');
-    expect(both).toContain('Tax Invoice / فاتورة ضريبية');
-    expect(both).toContain('Total (SAR) / الإجمالي (SAR)');
+    expect(both).toContain('Tax Invoice / \u2067فاتورة ضريبية\u2069');
+    expect(both).toContain('Total (SAR) / \u2067الإجمالي (SAR)\u2069');
   });
 });

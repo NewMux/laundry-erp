@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { addMonths, bhDate, bhTime } from '@laundry/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { date } from '../../lib/format';
+import { date, forward } from '../../lib/format';
 import { Button, Field, Input, Loading, Modal, PageHeader, Select } from '../../components/ui';
 import { useToast } from '../../components/toast';
 
@@ -48,11 +48,11 @@ export default function AttendancePage() {
         actions={
           <div className="flex items-center gap-1">
             <Button variant="secondary" size="sm" onClick={() => setMonth(addMonths(month, -1))} aria-label="prev">
-              <ChevronLeft className="size-4" />
+              <ChevronLeft className="size-4 rtl:-scale-x-100" />
             </Button>
             <Input type="month" className="w-40" value={month} onChange={(e) => setMonth(e.target.value)} />
             <Button variant="secondary" size="sm" onClick={() => setMonth(addMonths(month, 1))} aria-label="next">
-              <ChevronRight className="size-4" />
+              <ChevronRight className="size-4 rtl:-scale-x-100" />
             </Button>
           </div>
         }
@@ -91,7 +91,7 @@ export default function AttendancePage() {
                       const r = rec(emp.id, day.date);
                       const status = r?.status ?? (onLeave(emp.id, day.date) ? 'LEAVE' : null);
                       if (status === 'PRESENT') present++;
-                      const title = r ? `${r.checkIn ? bhTime(new Date(r.checkIn)) : '--'} → ${r.checkOut ? bhTime(new Date(r.checkOut)) : '--'}${r.note ? ` · ${r.note}` : ''}` : '';
+                      const title = r ? `${r.checkIn ? bhTime(new Date(r.checkIn)) : '--'} ${forward()} ${r.checkOut ? bhTime(new Date(r.checkOut)) : '--'}${r.note ? ` · ${r.note}` : ''}` : '';
                       return (
                         <td key={day.date} className="border-b border-slate-100 p-0.5 text-center">
                           <button

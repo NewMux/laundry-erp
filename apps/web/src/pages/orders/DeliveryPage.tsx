@@ -6,7 +6,7 @@ import { CheckCircle2, PackageCheck, ScanLine, Search } from 'lucide-react';
 import { parseScan } from '@laundry/shared';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { dateTime, money, phone } from '../../lib/format';
+import { dateTime, money, phone, withCurrency } from '../../lib/format';
 import { feedback, useBarcodeScanner, useDebounced } from '../../lib/hooks';
 import { printOrder } from '../../lib/print';
 import { Button, Card, Empty, ErrorBox, Input, Loading, PageHeader } from '../../components/ui';
@@ -173,7 +173,7 @@ export default function DeliveryPage() {
               {showPrices && (
                 <div className={clsx('mt-4 flex items-center justify-between rounded-xl px-4 py-3', needsPayment ? 'bg-rose-50 text-rose-800' : 'bg-emerald-50 text-emerald-800')}>
                   <span className="font-semibold">{needsPayment ? t('delivery.balanceDue') : o.onAccount && due > 0 ? t('orders.onAccount') : t('delivery.paidInFull')}</span>
-                  <span className="text-2xl font-bold tabular-nums">BHD {money(due)}</span>
+                  <span className="text-2xl font-bold tabular-nums">{withCurrency(due)}</span>
                 </div>
               )}
               <div className="mt-4 flex gap-2">

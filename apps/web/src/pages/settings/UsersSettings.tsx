@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import { Plus } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { dateTime } from '../../lib/format';
+import { builtInName, dateTime } from '../../lib/format';
 import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Modal, Select, Switch } from '../../components/ui';
 
 export default function UsersSettings() {
@@ -49,7 +49,7 @@ export default function UsersSettings() {
                     {u.email && <div className="text-xs text-slate-500">{u.email}</div>}
                   </td>
                   <td>
-                    <Badge color={u.role?.key === 'OWNER' ? 'purple' : 'gray'}>{u.role?.name}</Badge> {u.hasPin && <Badge color="brand">{t('settings.hasPin')}</Badge>}
+                    <Badge color={u.role?.key === 'OWNER' ? 'purple' : 'gray'}>{builtInName(t, 'roles', u.role?.name)}</Badge> {u.hasPin && <Badge color="brand">{t('settings.hasPin')}</Badge>}
                   </td>
                   <td className="text-slate-600">{u.employee?.name}</td>
                   <td className="whitespace-nowrap text-slate-600">{dateTime(u.lastLoginAt)}</td>
@@ -115,7 +115,7 @@ function UserModal({ user, onClose }: { user: any | null; onClose: () => void })
               <option value="" />
               {roleList.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.name}
+                  {builtInName(t, 'roles', r.name)}
                 </option>
               ))}
             </Select>

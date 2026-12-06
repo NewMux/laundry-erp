@@ -989,7 +989,7 @@
     "exportAll": "Export all data (Excel)",
     "exportHint": "Download every record of your shop: customers, orders, payments, expenses, staff and more.",
     "customerApp": "Customer app",
-    "nameAr": "Arabic name (app)",
+    "nameAr": "Arabic name",
     "shopNameAr": "Shop name in Arabic",
     "shopNameArHint": "Shown to customers who use the app in Arabic.",
     "packageGarments": "What it covers",
@@ -1508,5 +1508,20 @@
     "payCard": "Card at the counter or on delivery",
     "payCash": "Cash at the counter or on delivery",
     "paymentsHint": "Online card payment and online top-up need a payment gateway, which is not connected yet."
+  },
+  "roles": {
+    "Owner": "Owner",
+    "Manager": "Manager",
+    "Cashier": "Cashier",
+    "Worker": "Worker"
+  },
+  "categories": {
+    "Men": "Men",
+    "Women": "Women",
+    "Casual": "Casual",
+    "Formal": "Formal",
+    "Kids": "Kids",
+    "Work": "Work",
+    "Household": "Household"
   }
 }

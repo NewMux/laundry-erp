@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { builtInName } from '../../lib/format';
 import { Delete, KeyRound, UserRound } from 'lucide-react';
 import clsx from 'clsx';
 import { api } from '../../lib/api';
 import { SALES_EMAIL } from '../../lib/contact';
+import { LanguageToggle } from '../../components/LanguageToggle';
 import { Button, ErrorBox, Field, Input } from '../../components/ui';
 
 const SHOP_KEY = 'lms.shopCode';
@@ -60,7 +62,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-brand-950 p-4">
+    <div className="relative flex min-h-full items-center justify-center bg-brand-950 p-4">
+      <LanguageToggle className="absolute end-4 top-4 text-brand-100 hover:bg-white/10" />
       <div className="w-full max-w-md">
         <div className="mb-6 text-center text-white">
           <img src="/brand/lockup-dark.png" alt={t('shell.productName')} className="mx-auto mb-3 h-36 w-auto" draggable={false} />
@@ -163,7 +166,7 @@ function PinLogin({ users, onDone, onPassword }: { users: { id: string; name: st
               </div>
               <div className="min-w-0">
                 <div className="truncate text-sm font-semibold bidi">{u.name}</div>
-                <div className="truncate text-xs text-slate-500">{u.role}</div>
+                <div className="truncate text-xs text-slate-500">{builtInName(t, 'roles', u.role)}</div>
               </div>
             </button>
           ))}

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Loader2, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
+import { currencySymbol, plainNumber, shopCurrencyInfo } from '../lib/format';
 
 // ───────────── Buttons ─────────────
 
@@ -84,7 +85,9 @@ export function Field({ label, error, hint, children, className }: { label?: Rea
 }
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
-  return <input ref={ref} className={clsx('input', className)} {...rest} />;
+  // Phone numbers and email addresses read left to right in Arabic too ("+973 3311 2233" keeps its order).
+  const dir = rest.dir ?? (rest.type === 'tel' || rest.type === 'email' ? 'ltr' : undefined);
+  return <input ref={ref} className={clsx('input', className)} {...rest} dir={dir} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
@@ -99,19 +102,21 @@ export function Select({ className, children, ...rest }: SelectHTMLAttributes<HT
   );
 }
 
-/** Money input in BHD with 3 decimals. */
+/**
+ * Money input in the shop's currency: its symbol, and no more decimals than it has (3, or 2 for
+ * SAR, AED and QAR). Arabic-Indic digits from an Arabic keyboard are accepted.
+ */
 export function MoneyInput({ value, onChange, className, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: string | number; onChange: (v: string) => void }) {
-  const { t } = useTranslation();
+  useTranslation(); // re-render when the language (and so the symbol) changes
+  const { decimals } = shopCurrencyInfo();
+  const clean = (v: string) => {
+    const [whole, ...rest] = plainNumber(v).replace(/[^\d.]/g, '').split('.');
+    return rest.length ? `${whole}.${rest.join('').slice(0, decimals)}` : whole;
+  };
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-xs font-semibold text-slate-400">{t('common.bhd')}</span>
-      <input
-        inputMode="decimal"
-        className={clsx('input ps-12 tabular-nums', className)}
-        value={value}
-        onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ''))}
-        {...rest}
-      />
+      <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-xs font-semibold text-slate-400">{currencySymbol()}</span>
+      <input inputMode="decimal" className={clsx('input ps-12 tabular-nums', className)} value={value} onChange={(e) => onChange(clean(e.target.value))} {...rest} />
     </div>
   );
 }

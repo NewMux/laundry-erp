@@ -8,7 +8,7 @@ import { calcOrder, expectedReadyAt, parseScan, type WorkingHours, DEFAULT_WORKI
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { priceIndex, useCatalog, type CatalogItem } from '../../lib/catalog';
-import { dateTime, money, parseMoney } from '../../lib/format';
+import { builtInName, dateTime, money, parseMoney, withCurrency } from '../../lib/format';
 import { feedback, useBarcodeScanner } from '../../lib/hooks';
 import { printOrder } from '../../lib/print';
 import { Badge, Button, ConfirmModal, Input, Loading, Modal, Switch } from '../../components/ui';
@@ -324,7 +324,7 @@ export default function PosPage() {
       <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
         <div className="flex items-center gap-2">
           <button className="rounded-lg p-1 hover:bg-slate-100 lg:hidden" onClick={() => setMobileCart(false)} aria-label={t('pos.hideCart')}>
-            <ChevronLeft className="size-5" />
+            <ChevronLeft className="size-5 rtl:-scale-x-100" />
           </button>
           <h2 className="font-semibold">{editing ? t('pos.editing', { no: editing.orderNo }) : t('pos.cart')}</h2>
           {pieces > 0 && <Badge color="brand">{t('pos.cartCount', { count: pieces })}</Badge>}
@@ -440,7 +440,7 @@ export default function PosPage() {
             <Row label={t('pos.vat', { rate: settings?.vatRate ?? 0 })} value={money(totals.vatAmount)} />
             <div className="flex items-baseline justify-between pt-1 text-xl font-bold">
               <span>{t('pos.total')}</span>
-              <span className="tabular-nums">BHD {money(totals.total)}</span>
+              <span className="tabular-nums">{withCurrency(totals.total)}</span>
             </div>
           </div>
         )}
@@ -528,7 +528,7 @@ export default function PosPage() {
                 onClick={() => setCategory(c)}
                 className={clsx('shrink-0 rounded-full px-3 py-1 text-xs font-semibold', category === c ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200')}
               >
-                {c === 'all' ? t('pos.allItems') : c}
+                {c === 'all' ? t('pos.allItems') : builtInName(t, 'categories', c)}
               </button>
             ))}
           </div>
@@ -576,7 +576,7 @@ export default function PosPage() {
             <span className="flex items-center gap-2 font-semibold">
               <ShoppingBasket className="size-5" /> {t('pos.cartCount', { count: pieces })}
             </span>
-            <span className="font-bold tabular-nums">{showPrices ? `BHD ${money(totals.total)}` : t('pos.viewCart')}</span>
+            <span className="font-bold tabular-nums">{showPrices ? withCurrency(totals.total) : t('pos.viewCart')}</span>
           </button>
         </div>
       )}

@@ -4,7 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import clsx from 'clsx';
-import { DEFAULT_WORKING_HOURS, type WorkingHours } from '@laundry/shared';
+import { CURRENCIES, DEFAULT_WORKING_HOURS, type CurrencyCode, type WorkingHours } from '@laundry/shared';
+import { currentLang } from '../../i18n';
+import { LanguageToggle } from '../../components/LanguageToggle';
+import { CurrencySelect } from '../../components/RegionSelects';
 import { api } from '../../lib/api';
 import { useDebounced } from '../../lib/hooks';
 import { Button, ErrorBox, Field, Input, Textarea } from '../../components/ui';
@@ -20,6 +23,9 @@ export default function SignupPage() {
   if (status.data?.open) return <SignupForm />;
   return (
     <div className="min-h-full bg-slate-100 px-4 py-8">
+      <div className="mx-auto mb-2 flex max-w-md justify-end">
+        <LanguageToggle className="text-slate-600 hover:bg-slate-200" />
+      </div>
       <div className="card mx-auto max-w-md space-y-3 p-6 text-center">
         <h1 className="text-xl font-bold">{t('signup.closedTitle')}</h1>
         <p className="text-sm text-slate-600">{t('signup.closedBody')}</p>
@@ -46,7 +52,13 @@ function SignupForm() {
   const [hours, setHours] = useState<WorkingHours>(DEFAULT_WORKING_HOURS);
   const [owner, setOwner] = useState({ name: '', username: '', email: '', password: '' });
   const [template, setTemplate] = useState('standard');
+  const [currency, setCurrency] = useState<CurrencyCode>('BHD');
   const [vatRate, setVatRate] = useState('10');
+  // A currency names the country: its standard VAT rate is the starting point.
+  const chooseCurrency = (c: CurrencyCode) => {
+    setCurrency(c);
+    setVatRate(String(CURRENCIES[c].country.vatRate));
+  };
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
@@ -80,6 +92,9 @@ function SignupForm() {
         shop: { ...shop, email: shop.email || null, workingHours: hours },
         owner: { ...owner, email: owner.email || null },
         template,
+        currency,
+        // Receipts start in the language the owner signs up in; Settings changes it.
+        documentLanguage: currentLang(),
         vatRate: Number(vatRate) || 0,
         captchaToken: captchaToken ?? undefined,
       });
@@ -101,6 +116,9 @@ function SignupForm() {
 
   return (
     <div className="min-h-full bg-slate-100 px-4 py-8">
+      <div className="mx-auto mb-2 flex max-w-2xl justify-end">
+        <LanguageToggle className="text-slate-600 hover:bg-slate-200" />
+      </div>
       <form onSubmit={submit} className="mx-auto max-w-2xl space-y-5">
         <div className="text-center">
           <h1 className="text-2xl font-bold">{t('signup.title')}</h1>
@@ -147,6 +165,9 @@ function SignupForm() {
             </Field>
             <Field label={t('signup.email')}>
               <Input type="email" value={shop.email} onChange={(e) => setShop({ ...shop, email: e.target.value })} />
+            </Field>
+            <Field label={t('signup.currency')}>
+              <CurrencySelect value={currency} onChange={chooseCurrency} />
             </Field>
             <Field label={t('signup.vatRate')}>
               <Input inputMode="decimal" value={vatRate} onChange={(e) => setVatRate(e.target.value)} />

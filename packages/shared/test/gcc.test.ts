@@ -136,7 +136,7 @@ describe('Arabic helpers', () => {
 
   it('prints both languages side by side, and an identical text once', () => {
     const both = bilingualTranslator(en, ar);
-    expect(both('print.total')).toBe('Total / الإجمالي');
+    expect(both('print.total')).toBe('Total / \u2067الإجمالي\u2069');
     expect(both('print.tel')).toBe('Tel');
   });
 

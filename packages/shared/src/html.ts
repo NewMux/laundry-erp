@@ -36,12 +36,16 @@ export function createTranslator(dict: Record<string, unknown>, fallback?: Recor
   };
 }
 
-/** English and Arabic side by side ("Total / المجموع"), for documents printed in both languages. */
+/**
+ * English and Arabic side by side ("Total / الإجمالي"), for documents printed in both languages. The
+ * Arabic half is isolated right to left (RLI … PDI), so its figures stay with it in an English line:
+ * "VAT 10% / ضريبة القيمة المضافة 10%", not "… المضافة%".
+ */
 export function bilingualTranslator(en: TFn, ar: TFn): TFn {
   return (key, vars) => {
     const a = en(key, vars);
     const b = ar(key, vars);
-    return a === b ? a : `${a} / ${b}`;
+    return a === b ? a : `${a} / \u2067${b}\u2069`;
   };
 }
 
