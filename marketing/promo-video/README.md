@@ -8,10 +8,19 @@ Built in code with [Remotion](https://www.remotion.dev), from real footage of th
 |---|---|---|
 | `out/ghassla-promo-vertical.mp4` · `-ar` | 1080×1920 | Instagram Reels, TikTok, YouTube Shorts, WhatsApp Status |
 | `out/ghassla-promo-wide.mp4` · `-ar` | 1920×1080 | YouTube, LinkedIn, the website, sales calls |
+| `out/ghassla-fastcut.mp4` · `-ar` | 1080×1920 | The fast cut (23.5 s): no narration, no sound effects, no audio track |
 
 The Arabic cut is the same film, made in Arabic rather than subtitled. It has its own narration, Arabic captions (Readex Pro, with the
 emphasised words in Amiri), the web app and customer app filmed in Arabic (right to left, with Arabic receipts, tags, documents
 and WhatsApp message), and Arabic handwriting (Aref Ruqaa) on the paper props.
+
+## The fast cut
+
+A second edit, `src/cut/Cut.tsx`: 42 shots in 23.5 seconds, carried by picture and on-screen words alone. It has no narration,
+no sound effects and no audio track, so a track can be added on the platform (TikTok, Reels, Shorts) and the edit sits under it.
+Every cut lands on a 120 BPM grid: a beat is 15 frames, and the quickest cuts are half-beats of 7 and 8 frames. The shots, their
+words in both languages and their effects (flash, invert, glitch) are the `SHOTS` list at the top of the file; change a shot's `d`
+to retime it. It reuses the narrated film's scenes and footage, so the Arabic cut gets the Arabic screens.
 
 ## What is in it
 
@@ -29,6 +38,8 @@ npm run render:vertical      # English
 npm run render:wide
 npm run render:vertical:ar   # Arabic
 npm run render:wide:ar
+npm run render:cut           # the fast cut, English
+npm run render:cut:ar        # the fast cut, Arabic
 ```
 
 Preview and scrub in the studio with `npm run studio`.
