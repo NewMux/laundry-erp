@@ -6,7 +6,9 @@ Builds the promo's soundtrack and timeline from the narration take and assets/sp
   2. composes the score to picture (D minor; tense intro, a groove for the three moves,
      a resolve on the logo) and the sound effects, all synthesised here, no samples,
   3. mixes and masters to -14 LUFS / -1 dBTP,
-  4. writes public/audio/mix.wav and src/timeline.json (word, caption and scene times).
+  4. writes public/audio/mix.wav and src/timeline.json (word, caption, scene and mark times).
+
+  python3 scripts/build_audio.py [en|ar]   (Arabic reads assets/spec-ar.json, writes mix-ar.wav and timeline-ar.json)
 
   python3 scripts/build_audio.py      (needs numpy, scipy, soundfile, pyloudnorm and ffmpeg)
 """
@@ -440,12 +442,26 @@ def sfx_shimmer(dur=2.5, level=1.0):
 
 
 # ── 1. narration ───────────────────────────────────────────────────────────────
+def quietest(audio, a, b, win=0.012):
+    """The quietest moment between a and b (seconds), for cutting between lines."""
+    i0, i1 = secs(max(0.0, a)), secs(b)
+    n = secs(win)
+    if i1 - i0 <= n:
+        return (a + b) / 2
+    seg = audio[i0:i1] ** 2
+    energy = np.convolve(seg, np.ones(n) / n, mode='valid')
+    return (i0 + int(np.argmin(energy)) + n // 2) / SR
+
+
 def build_voice(spec, words):
-    audio = decode(os.path.join(ASSETS, 'voice', 'narration-en.mp3'))
+    audio = decode(os.path.join(ASSETS, 'voice', f"{spec['voice']}.mp3"))
     lines = spec['lines']
     cuts = [0.0]
     for prev, nxt in zip(lines, lines[1:]):
-        cuts.append((words[prev['to']][2] + words[nxt['from']][1]) / 2)
+        # Word end times run a little long; search from just before the last word ends.
+        a = words[prev['to']][2] - 0.25
+        b = words[nxt['from']][1] + 0.04
+        cuts.append(quietest(audio, max(a, words[prev['to']][1] + 0.1), b))
     cuts.append(len(audio) / SR)
     pieces = []
     timed = [None] * len(words)
@@ -502,8 +518,9 @@ def build_score(T, duration):
     while k * beat < intro_end:
         place(drums, pan(sfx_tick(0.7, 2600 if k % 2 else 3400), 0.3 if k % 2 else -0.3), k * beat, 0.6)
         k += 1
-    for t0, nm in [(0.0, 'D2'), (beat * 4, 'A1'), (beat * 8, 'Bb1'), (beat * 12, 'A1'), (beat * 16, 'D2')]:
-        if t0 < intro_end:
+    for k, nm in enumerate(['D2', 'A1', 'Bb1', 'A1'] * 4):
+        t0 = k * beat * 4
+        if t0 < intro_end - 0.3:
             place(music, convolve_stereo(keys(hz(nm), 3.0), reverb_ir(2.2, seed=4)) * 0.6 + np.stack([keys(hz(nm), 3.0)] * 2, axis=1) * 0.5, t0, 0.8)
 
     # "The fix?": everything drops, a riser pulls into #1.
@@ -601,93 +618,95 @@ def build_score(T, duration):
 
 
 # ── 3. sound effects to picture ────────────────────────────────────────────────
-def build_sfx(W, S, duration):
-    """W(i): (start, end) of word i; S[id]: scene start."""
+def build_sfx(W, S, M, duration):
+    """W(i): (start, end) of word i; S[id]: scene start; M[name]: the word index of a named mark."""
     fx = np.zeros((secs(duration) + SR * 3, 2))
-    ws = lambda i: W(i)[0]
-    we = lambda i: W(i)[1]
+    ws = lambda name: W(M[name])[0]
+    we = lambda name: W(M[name])[1]
     add = lambda clip, t, g=1.0: place(fx, clip, t, g)
 
     add(sfx_impact(0.55, 0.8), 0.0)
     # machines: a low wash-drum rumble
-    n = secs(S['counter'] - 0.0)
+    n = secs(S['counter'])
     t = np.arange(n) / SR
     rumble = lp(rng.standard_normal(n), 160) * (0.6 + 0.4 * np.sin(2 * np.pi * 1.6 * t)) * 0.7
     add(np.stack([rumble, rumble], axis=1) * np.minimum(t / 0.3, 1)[:, None], 0.0, 0.5)
     # counter: tickets landing, then a hit on "counter"
     add(sfx_whoosh(0.4, True, 0.6), S['counter'] - 0.2)
     for k in range(6):
-        add(pan(sfx_paper(0.3, 0.8), rng.uniform(-0.6, 0.6)), ws(8) + k * 0.28)
-    add(sfx_impact(0.75, 0.9), ws(13))
+        add(pan(sfx_paper(0.3, 0.8), rng.uniform(-0.6, 0.6)), S['counter'] + 0.1 + k * 0.28)
+    add(sfx_impact(0.75, 0.9), ws('counterHit'))
     # missing: rail slides, stops on the empty hanger
     add(sfx_whoosh(0.5, False, 0.5), S['missing'] - 0.15)
-    add(pan(sfx_bell(2600, 0.6, 0.5), 0.3), ws(17) - 0.05)
-    add(sfx_thud(0.7), ws(17))
+    add(pan(sfx_bell(2600, 0.6, 0.5), 0.3), ws('missingHit') - 0.05)
+    add(sfx_thud(0.7), ws('missingHit'))
     # calls: three buzzes
-    for i in (20, 21, 22):
-        add(sfx_buzz(0.42, 0.9), ws(i) - 0.05)
+    for k in ('buzz1', 'buzz2', 'buzz3'):
+        add(sfx_buzz(0.42, 0.9), ws(k) - 0.05)
     # notebook: a page, then the pen
     add(sfx_page(0.8), S['notebook'] - 0.1)
-    add(sfx_pen(0.9, 0.9), ws(25))
-    add(sfx_pen(0.7, 0.8), ws(29))
+    add(sfx_pen(0.9, 0.9), ws('pen1'))
+    add(sfx_pen(0.7, 0.8), ws('pen2'))
     # fix: glitch in, three ticks for three moves
     add(pan(sfx_glitch(0.25, 0.9), 0), S['fix'] - 0.05)
-    add(sfx_thud(0.6), ws(32))
-    for i in (33, 34, 35):
-        add(sfx_tick(1.4, 2200), ws(i))
+    add(sfx_thud(0.6), ws('fixHit'))
+    for k in ('card1', 'card2', 'card3'):
+        add(sfx_tick(1.4, 2200), ws(k))
     # section titles: big hit + whoosh
     for k in ('title1', 'title2', 'title3'):
         add(sfx_whoosh(0.35, True, 0.5), S[k] - 0.3)
     # pos: seven taps across "Seven shirts in."
-    a, b = ws(41), we(43)
+    a, b = ws('tapsFrom'), we('tapsTo')
     for k in range(7):
         add(pan(sfx_click(0.9), 0.15), a + (b - a) * k / 7)
-    # tags: the printer, then a little ding when the seventh tag lands
-    add(sfx_printer(max(0.6, we(46) - ws(44)), 0.9), ws(44))
+    # tags: the printer
+    add(sfx_printer(max(0.6, we('printTo') - ws('printFrom')), 0.9), ws('printFrom'))
     # timer: fast ticks and a ding on "minute."
-    a = ws(47)
-    for k in range(int((we(50) - a) / 0.09)):
+    a = ws('timerFrom')
+    for k in range(int((we('timerDone') - a) / 0.09)):
         add(sfx_tick(0.5, 3600), a + k * 0.09)
-    add(sfx_bell(1760, 1.2, 0.9), we(50) - 0.1)
+    add(sfx_bell(1760, 1.2, 0.9), we('timerDone') - 0.1)
     # scan: one beep per status
-    for i in (52, 53, 56):
-        add(sfx_beep(1.0), ws(i))
+    for k in ('scan1', 'scan2', 'scan3'):
+        add(sfx_beep(1.0), ws(k))
     add(sfx_whoosh(0.4, True, 0.6), S['board'] - 0.2)
-    add(sfx_thud(0.5), ws(61))
+    add(sfx_thud(0.5), ws('boardGlow'))
     # message
-    add(pan(sfx_click(1.0), 0.2), ws(70))
-    add(sfx_pop(1.0), ws(77))
-    add(sfx_pop(0.7), ws(81))
+    add(pan(sfx_click(1.0), 0.2), ws('tapClick'))
+    add(sfx_pop(1.0), ws('chatIn'))
+    add(sfx_pop(0.7), ws('chatHlTo'))
     add(sfx_whoosh(0.4, False, 0.5), S['app'] - 0.2)
-    for i in (84, 86, 89):
-        add(sfx_tick(0.6, 2400), ws(i))
+    for k in ('app1', 'app2', 'app3'):
+        add(sfx_tick(0.6, 2400), ws(k))
     # money
-    add(sfx_bell(1568, 1.0, 0.7), ws(98))
-    add(sfx_bell(2093, 1.0, 0.6), ws(99))
-    add(sfx_bell(1760, 1.0, 0.7), ws(100))
+    add(sfx_bell(1568, 1.0, 0.7), ws('bell1'))
+    add(sfx_bell(2093, 1.0, 0.6), ws('bell2'))
+    add(sfx_bell(1760, 1.0, 0.7), ws('bell3'))
     add(sfx_page(0.7), S['statement'] - 0.05)
     # owner
     add(sfx_whoosh(0.4, True, 0.6), S['owner'] - 0.2)
-    a = ws(109)
-    for k in range(int((we(111) - a) / 0.06)):
+    a = ws('countFrom')
+    for k in range(int((we('countTo') - a) / 0.06)):
         add(sfx_tick(0.35, 4200), a + k * 0.06)
     # cash and VAT
-    add(sfx_click(1.2), ws(117))
-    add(sfx_thud(0.8), ws(117) + 0.08)
-    add(sfx_thud(0.9), ws(118))
+    add(sfx_click(1.2), ws('cashStamp'))
+    add(sfx_thud(0.8), ws('cashStamp') + 0.08)
+    add(sfx_thud(0.9), ws('vatGlow'))
     # languages and currencies
-    add(sfx_whoosh(0.45, True, 0.7), ws(127) - 0.1)
-    add(sfx_whoosh(0.45, False, 0.6), ws(130) - 0.05)
-    a, b = ws(131), we(134)
+    add(sfx_whoosh(0.45, True, 0.7), ws('langAr') - 0.1)
+    add(sfx_whoosh(0.45, False, 0.6), ws('langEn') - 0.05)
+    a, b = ws('curFrom'), we('curTo')
     for k in range(6):
         add(sfx_tick(1.0, 2000 + 200 * k), a + (b - a) * k / 6)
-    add(sfx_pop(0.6), ws(138))
+    add(sfx_pop(0.6), ws('ctaPill'))
     return fx[:secs(duration)]
 
 
 def main():
-    spec = json.load(open(os.path.join(ASSETS, 'spec.json')))
-    words = json.load(open(os.path.join(ASSETS, 'voice', 'narration-en.words.json')))
+    lang = sys.argv[1] if len(sys.argv) > 1 else 'en'
+    suffix = '' if lang == 'en' else f'-{lang}'
+    spec = json.load(open(os.path.join(ASSETS, f'spec{suffix}.json')))
+    words = json.load(open(os.path.join(ASSETS, 'voice', f"{spec['voice']}.words.json")))
     voice, timed, duration = build_voice(spec, words)
     duration = round(duration * spec['fps']) / spec['fps']
     W = lambda i: (timed[i][1], timed[i][2])
@@ -702,9 +721,11 @@ def main():
     S = {sc['id']: sc['start'] for sc in scenes}
 
     music = build_score(S, duration)
-    fx = build_sfx(W, S, duration)
+    fx = build_sfx(W, S, spec['marks'], duration)
 
     n = secs(duration)
+    if len(voice) < n:  # the duration rounds to whole frames, which can run a few samples past the voice
+        voice = np.concatenate([voice, np.zeros(n - len(voice))])
     v = np.stack([voice[:n], voice[:n]], axis=1)
     # Music ducks under the voice.
     venv = np.sqrt(np.maximum(lp(voice[:n] ** 2, 8), 0) + 1e-12)
@@ -713,16 +734,17 @@ def main():
     mix = v * 1.0 + music[:n] * db(-7) * duck[:, None] + fx[:n] * db(-6)
 
     os.makedirs(os.path.join(ROOT, 'public', 'audio'), exist_ok=True)
-    pre = os.path.join(ROOT, 'scripts', '.raw', 'premaster.wav')
-    os.makedirs(os.path.dirname(pre), exist_ok=True)
+    raw = os.path.join(ROOT, 'scripts', '.raw', lang)
+    os.makedirs(raw, exist_ok=True)
+    pre = os.path.join(raw, 'premaster.wav')
     mix /= max(1.0, np.max(np.abs(mix)) / 0.98)
     sf.write(pre, mix, SR, subtype='FLOAT')
-    sf.write(os.path.join(ROOT, 'scripts', '.raw', 'stem-voice.wav'), v, SR, subtype='PCM_16')
-    sf.write(os.path.join(ROOT, 'scripts', '.raw', 'stem-music.wav'), music[:n] * db(-7) * duck[:, None], SR, subtype='PCM_16')
-    sf.write(os.path.join(ROOT, 'scripts', '.raw', 'stem-sfx.wav'), fx[:n] * db(-6), SR, subtype='PCM_16')
+    sf.write(os.path.join(raw, 'stem-voice.wav'), v, SR, subtype='PCM_16')
+    sf.write(os.path.join(raw, 'stem-music.wav'), music[:n] * db(-7) * duck[:, None], SR, subtype='PCM_16')
+    sf.write(os.path.join(raw, 'stem-sfx.wav'), fx[:n] * db(-6), SR, subtype='PCM_16')
 
     # Master with ffmpeg loudnorm (two passes): -14 LUFS, -1 dBTP.
-    out = os.path.join(ROOT, 'public', 'audio', 'mix.wav')
+    out = os.path.join(ROOT, 'public', 'audio', f'mix{suffix}.wav')
     first = subprocess.run(['ffmpeg', '-v', 'info', '-y', '-i', pre, '-af', 'loudnorm=I=-14:TP=-1.0:LRA=9:print_format=json', '-f', 'null', '-'],
                            capture_output=True, text=True).stderr
     m = json.loads(first[first.rindex('{'):first.rindex('}') + 1])
@@ -740,9 +762,11 @@ def main():
         'words': [{'i': i, 'text': w[0], 'start': w[1], 'end': w[2]} for i, w in enumerate(timed)],
         'captions': captions,
         'scenes': scenes,
+        'titles': spec['titles'],
+        'marks': {k: {'i': i, 'start': W(i)[0], 'end': W(i)[1]} for k, i in spec['marks'].items()},
     }
-    with open(os.path.join(ROOT, 'src', 'timeline.json'), 'w') as f:
-        json.dump(timeline, f, indent=1)
+    with open(os.path.join(ROOT, 'src', f'timeline{suffix}.json'), 'w') as f:
+        json.dump(timeline, f, indent=1, ensure_ascii=False)
     print(f'duration {duration:.2f}s, {len(scenes)} scenes, input {m["input_i"]} LUFS → -14')
 
 

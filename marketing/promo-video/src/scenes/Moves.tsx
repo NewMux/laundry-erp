@@ -1,8 +1,9 @@
 import React from 'react';
-import { AbsoluteFill, Img, interpolate, spring, staticFile, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Img, interpolate, spring, useVideoConfig } from 'remotion';
 import { NavyBg, Panel, Phone } from '../components/kit';
-import { BACK, C, CLAMP, IN_OUT, OUT, SANS, SERIF, tween, useLayout } from '../theme';
-import { WORDS, useScene } from '../timeline';
+import { STR, plain } from '../i18n';
+import { BACK, C, CLAMP, DISPLAY_AR, IN_OUT, OUT, SANS, SERIF, tween, useLayout } from '../theme';
+import { useScene, useTimeline } from '../timeline';
 
 export const MoveIcon: React.FC<{ kind: 'tag' | 'chat' | 'wallet'; size: number }> = ({ kind, size }) => (
   <svg width={size} height={size} viewBox="0 0 64 64">
@@ -38,13 +39,16 @@ export const MoveIcon: React.FC<{ kind: 'tag' | 'chat' | 'wallet'; size: number 
 );
 
 const MOVES = [
-  { kind: 'tag', n: '01', label: 'Tag every piece' },
-  { kind: 'chat', n: '02', label: 'Message first' },
-  { kind: 'wallet', n: '03', label: 'Get paid first' },
+  { kind: 'tag', n: '01' },
+  { kind: 'chat', n: '02' },
+  { kind: 'wallet', n: '03' },
 ] as const;
 
 const MoveCard: React.FC<{ m: (typeof MOVES)[number]; w: number; style?: React.CSSProperties }> = ({ m, w, style }) => {
   const { u } = useLayout();
+  const tl = useTimeline();
+  const ar = tl.lang === 'ar';
+  const label = STR[tl.lang].moves[MOVES.indexOf(m)];
   return (
     <div
       style={{
@@ -67,14 +71,14 @@ const MoveCard: React.FC<{ m: (typeof MOVES)[number]; w: number; style?: React.C
     >
       <div style={{ position: 'absolute', top: w * 0.07, left: w * 0.09, fontSize: w * 0.1, opacity: 0.6, fontWeight: 600, letterSpacing: '0.08em' }}>{m.n}</div>
       <MoveIcon kind={m.kind} size={w * 0.46} />
-      <div style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: w * 0.15, lineHeight: 1, textAlign: 'center', padding: `0 ${w * 0.08}px` }}>{m.label}</div>
+      <div style={{ fontFamily: ar ? DISPLAY_AR : SERIF, fontStyle: ar ? 'normal' : 'italic', fontWeight: ar ? 700 : 400, fontSize: w * (ar ? 0.13 : 0.15), lineHeight: ar ? 1.3 : 1, textAlign: 'center', padding: `0 ${w * 0.08}px`, direction: ar ? 'rtl' : 'ltr' }}>{label}</div>
     </div>
   );
 };
 
 // ── "The fix? Three simple moves." ─────────────────────────────────────────────
 export const Fix: React.FC = () => {
-  const { frame, w } = useScene();
+  const { frame, m: mark } = useScene();
   const { fps } = useVideoConfig();
   const { width, height, u, portrait } = useLayout();
   const cw = (portrait ? 300 : 330) * u;
@@ -87,7 +91,7 @@ export const Fix: React.FC = () => {
     <AbsoluteFill>
       <NavyBg />
       {MOVES.map((m, k) => {
-        const at = w(33 + k);
+        const at = mark(['card1', 'card2', 'card3'][k]);
         const p = spring({ frame: frame - at, fps, config: { damping: 13, stiffness: 140, mass: 0.8 } });
         return (
           <MoveCard
@@ -116,8 +120,9 @@ export const Fix: React.FC = () => {
 };
 
 // ── "#1 Tag every piece" and friends ───────────────────────────────────────────
-export const Title: React.FC<{ n: string; words: [number, number]; bg: string }> = ({ n, words, bg }) => {
-  const { frame, w, dur } = useScene();
+export const Title: React.FC<{ n: string; id: string; bg: string }> = ({ n, id, bg }) => {
+  const { frame, w, dur, tl, ar, shot } = useScene();
+  const words = tl.titles[id];
   const { fps } = useVideoConfig();
   const { width, height, u, portrait } = useLayout();
   const pop = spring({ frame, fps, config: { damping: 12, stiffness: 160, mass: 0.9 } });
@@ -125,11 +130,11 @@ export const Title: React.FC<{ n: string; words: [number, number]; bg: string }>
   const sub = (portrait ? 104 : 96) * u;
   const zoom = interpolate(frame, [0, dur], [1.12, 1.0], CLAMP);
   const subWords: { i: number; text: string }[] = [];
-  for (let i = words[0]; i <= words[1]; i++) subWords.push({ i, text: WORDS[i].text.replace(/[.,]$/, '') });
+  for (let i = words[0]; i <= words[1]; i++) subWords.push({ i, text: plain(tl.words[i].text).replace(/[.,،…]+$/, '') });
   return (
     <AbsoluteFill style={{ background: C.ink }}>
       <AbsoluteFill style={{ scale: zoom }}>
-        <Img src={staticFile(bg)} style={{ width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(14px) brightness(0.36) saturate(0.9)' }} />
+        <Img src={shot(bg)} style={{ width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(14px) brightness(0.36) saturate(0.9)' }} />
       </AbsoluteFill>
       <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 45%, rgba(47,128,255,0.25) 0%, rgba(3,8,20,0.55) 60%, rgba(3,8,20,0.9) 100%)` }} />
       <div
@@ -160,10 +165,12 @@ export const Title: React.FC<{ n: string; words: [number, number]; bg: string }>
           top: height * (portrait ? 0.3 : 0.24) + big * 1.06,
           textAlign: 'center',
           textWrap: 'balance',
-          fontFamily: SERIF,
-          fontStyle: 'italic',
-          fontSize: sub,
-          lineHeight: 1.05,
+          direction: ar ? 'rtl' : 'ltr',
+          fontFamily: ar ? DISPLAY_AR : SERIF,
+          fontStyle: ar ? 'normal' : 'italic',
+          fontWeight: ar ? 700 : 400,
+          fontSize: sub * (ar ? 0.92 : 1),
+          lineHeight: ar ? 1.45 : 1.05,
           color: C.white,
         }}
       >
@@ -194,10 +201,10 @@ export const Title: React.FC<{ n: string; words: [number, number]; bg: string }>
 
 // ── "Three moves. One system." ──────────────────────────────────────────────────
 export const System: React.FC = () => {
-  const { frame, w, dur } = useScene();
+  const { frame, m: mark, dur, shot } = useScene();
   const { fps } = useVideoConfig();
   const { width, height, u, portrait } = useLayout();
-  const merge = w(124);
+  const merge = mark('systemMerge');
   const cw = (portrait ? 260 : 280) * u;
   const cy = height * (portrait ? 0.52 : 0.55);
   const m = tween(frame, merge - 4, merge + 10, 0, 1, IN_OUT);
@@ -233,7 +240,7 @@ export const System: React.FC = () => {
       {frame >= merge - 2 ? (
         <AbsoluteFill style={{ opacity: Math.min(1, reveal * 1.4), scale: interpolate(reveal, [0, 1], [0.7, 1]) }}>
           <Panel
-            src="shots/d-dashboard.jpg"
+            src={shot('d-dashboard.jpg')}
             img={{ w: 2880, h: 1800 }}
             from={{ x: 0, y: 0, w: 2880, h: 1800 }}
             w={lw}
@@ -242,7 +249,7 @@ export const System: React.FC = () => {
             style={{ left: width / 2 - lw / 2 - (portrait ? 0 : 120 * u), top: cy - lh / 2 - (portrait ? 140 * u : 0) }}
           />
           <Phone
-            src="shots/app-live-03-track-06.jpg"
+            src={shot('app-live-03-track-06.jpg')}
             h={ph}
             style={{ left: width / 2 + (portrait ? lw * 0.18 : lw * 0.36), top: cy - ph / 2 + (portrait ? 230 * u : 40 * u), rotate: '4deg' }}
           />
@@ -259,7 +266,7 @@ export const System: React.FC = () => {
               height: (portrait ? 420 : 380) * u,
             }}
           >
-            <Img src={staticFile('shots/print-receipt.jpg')} style={{ width: '100%' }} />
+            <Img src={shot('print-receipt.jpg')} style={{ width: '100%' }} />
           </div>
         </AbsoluteFill>
       ) : null}

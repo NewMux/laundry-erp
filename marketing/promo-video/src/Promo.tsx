@@ -8,7 +8,7 @@ import { Fix, System, Title } from './scenes/Moves';
 import { Calls, Counter, Machines, Missing, Notebook } from './scenes/Problem';
 import { App, Board, Cash, Chat, Currency, Dashboard, Langs, Owner, Packages, Pos, Scan, Statement, Tags, Tap, Timer, Vat, Wallet } from './scenes/Product';
 import { tween } from './theme';
-import { SCENES, SceneContext, sec, type Scene } from './timeline';
+import { type Lang, SceneContext, TIMELINES, TimelineContext, sec, type Scene } from './timeline';
 
 const VIEWS: Record<string, React.FC> = {
   machines: Machines,
@@ -17,17 +17,17 @@ const VIEWS: Record<string, React.FC> = {
   calls: Calls,
   notebook: Notebook,
   fix: Fix,
-  title1: () => <Title n="1" words={[38, 40]} bg="shots/p-09-pick7.jpg" />,
+  title1: () => <Title n="1" id="title1" bg="p-09-pick7.jpg" />,
   pos: Pos,
   tags: Tags,
   timer: Timer,
   scan: Scan,
   board: Board,
-  title2: () => <Title n="2" words={[64, 68]} bg="shots/d-order-ready.jpg" />,
+  title2: () => <Title n="2" id="title2" bg="d-order-ready.jpg" />,
   tap: Tap,
   chat: Chat,
   app: App,
-  title3: () => <Title n="3" words={[93, 97]} bg="shots/d-customer-wallet.jpg" />,
+  title3: () => <Title n="3" id="title3" bg="d-customer-wallet.jpg" />,
   wallet: Wallet,
   packages: Packages,
   statement: Statement,
@@ -57,13 +57,15 @@ const Shot: React.FC<{ scene: Scene; children: React.ReactNode }> = ({ scene, ch
   );
 };
 
-export const Promo: React.FC = () => {
+export const Promo: React.FC<{ lang?: Lang }> = ({ lang = 'en' }) => {
   const frame = useCurrentFrame();
+  const tl = TIMELINES[lang];
   const t = frame / 30;
-  const inProblem = SCENES.some((s) => PROBLEM.has(s.id) && t >= s.start && t < s.end);
+  const inProblem = tl.scenes.some((s) => PROBLEM.has(s.id) && t >= s.start && t < s.end);
   return (
+    <TimelineContext.Provider value={tl}>
     <AbsoluteFill style={{ background: '#000' }}>
-      {SCENES.map((s) => {
+      {tl.scenes.map((s) => {
         const View = VIEWS[s.id];
         const from = sec(s.start);
         const len = Math.max(1, sec(s.end) - from);
@@ -80,7 +82,8 @@ export const Promo: React.FC = () => {
       <Vignette strength={inProblem ? 0.7 : 0.45} />
       <Captions />
       <Grain opacity={inProblem ? 0.34 : 0.16} />
-      <Audio src={staticFile('audio/mix.wav')} />
+      <Audio src={staticFile(lang === 'en' ? 'audio/mix.wav' : `audio/mix-${lang}.wav`)} />
     </AbsoluteFill>
+    </TimelineContext.Provider>
   );
 };

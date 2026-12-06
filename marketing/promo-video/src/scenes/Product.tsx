@@ -1,13 +1,12 @@
 import React from 'react';
-import { AbsoluteFill, Img, interpolate, spring, staticFile, useVideoConfig } from 'remotion';
-import boxes from '../boxes.json';
-import { Cursor, NavyBg, Panel, Phone, type Rect, box2x, useImageSpace } from '../components/kit';
-import { BACK, C, CLAMP, IN_OUT, OUT, SANS, SERIF, tween, useLayout } from '../theme';
-import { useScene } from '../timeline';
+import { AbsoluteFill, Img, interpolate, spring, useVideoConfig } from 'remotion';
+import { Cursor, NavyBg, Panel, Phone, type Rect, box2x, mirrorRect, useImageSpace } from '../components/kit';
+import { STR } from '../i18n';
+import { BACK, C, CLAMP, DISPLAY_AR, IN_OUT, OUT, SANS, SERIF, tween, useLayout } from '../theme';
+import { type Box, useScene } from '../timeline';
 
 const DESK = { w: 2880, h: 1800 };
 const FULL: Rect = { x: 0, y: 0, w: 2880, h: 1800 };
-const B = boxes as Record<string, { x: number; y: number; w: number; h: number }>;
 const centre = (b: { x: number; y: number; w: number; h: number }) => ({ x: (b.x + b.w / 2) * 2, y: (b.y + b.h / 2) * 2 });
 
 /** Standard spots for a desktop panel and a phone, per orientation. */
@@ -20,20 +19,29 @@ function useStage() {
   return { width, height, u, portrait, pw, panelTop, phoneH, phoneTop };
 }
 
+/** Framing and measured positions for the scene's language (Arabic screens are mirrored). */
+function useView() {
+  const { ar, boxes, tl } = useScene();
+  const V = (r: Rect) => (ar ? mirrorRect(r) : r);
+  const bx = (k: string) => boxes[k] as Box;
+  return { V, bx, ar, T: STR[tl.lang] };
+}
+
 const rise = (frame: number, fps: number, at = 0) => spring({ frame: frame - at, fps, config: { damping: 16, stiffness: 120, mass: 0.9 } });
 
 // ── "Seven shirts in." ─────────────────────────────────────────────────────────
 export const Pos: React.FC = () => {
-  const { frame, w, wEnd } = useScene();
+  const { frame, m, mEnd, shot } = useScene();
+  const { V, bx } = useView();
   const { fps } = useVideoConfig();
   const { width, u, portrait, pw, panelTop, height } = useStage();
-  const a = w(41);
-  const b = wEnd(43);
+  const a = m('tapsFrom');
+  const b = mEnd('tapsTo');
   const taps = Array.from({ length: 7 }, (_, k) => Math.round(a + ((b - a) * k) / 7));
   const done = taps.filter((t) => frame >= t).length;
-  const shot = done === 0 ? 'shots/p-02-customer.jpg' : `shots/p-0${2 + done}-pick${done}.jpg`;
-  const targets = ['Thobe', 'Thobe', 'Thobe', 'Ghutra', 'Ghutra', 'Shirt', 'Trousers'].map((n) => centre(B[`pos.${n}`]));
-  const view: Rect = portrait ? { x: 472, y: 160, w: 1560, h: 1520 } : FULL;
+  const still = shot(done === 0 ? 'p-02-customer.jpg' : `p-0${2 + done}-pick${done}.jpg`);
+  const targets = ['Thobe', 'Thobe', 'Thobe', 'Ghutra', 'Ghutra', 'Shirt', 'Trousers'].map((n) => centre(bx(`pos.${n}`)));
+  const view: Rect = V(portrait ? { x: 472, y: 160, w: 1560, h: 1520 } : FULL);
   const ph = portrait ? pw * (view.h / view.w) : pw * 0.625 + 44 * u;
   const p = rise(frame, fps);
   // cursor: glide between tiles, land on each tap
@@ -49,7 +57,7 @@ export const Pos: React.FC = () => {
     <AbsoluteFill>
       <NavyBg />
       <Panel
-        src={shot}
+        src={still}
         img={DESK}
         from={view}
         w={pw}
@@ -70,7 +78,8 @@ const PanelCursor: React.FC<{ x: number; y: number; click?: number }> = ({ x, y,
 
 // ── "Seven barcodes out." ──────────────────────────────────────────────────────
 export const Tags: React.FC = () => {
-  const { frame, dur } = useScene();
+  const { frame, dur, shot } = useScene();
+  const { T, ar } = useView();
   const { width, height, u, portrait } = useLayout();
   const sw = (portrait ? 600 : 470) * u;
   const scale = sw / 1208;
@@ -83,7 +92,7 @@ export const Tags: React.FC = () => {
       <NavyBg />
       <AbsoluteFill style={{ background: `radial-gradient(circle at 50% ${slotY / height * 100}%, rgba(62,200,240,0.18), transparent 45%)` }} />
       <div style={{ position: 'absolute', left: (width - sw) / 2, top: slotY - printed, width: sw, height: printed, overflow: 'hidden', boxShadow: `0 ${20 * u}px ${60 * u}px rgba(0,0,0,0.45)` }}>
-        <Img src={staticFile('shots/print-tags.jpg')} style={{ position: 'absolute', left: 0, top: 0, width: sw, height: stripH }} />
+        <Img src={shot('print-tags.jpg')} style={{ position: 'absolute', left: 0, top: 0, width: sw, height: stripH }} />
         <div
           style={{
             position: 'absolute',
@@ -111,7 +120,7 @@ export const Tags: React.FC = () => {
       >
         <div style={{ position: 'absolute', left: (bw - sw * 1.08) / 2, top: 10 * u, width: sw * 1.08, height: 16 * u, borderRadius: 99, background: '#05070b' }} />
         <div style={{ position: 'absolute', right: 40 * u, top: 60 * u, width: 18 * u, height: 18 * u, borderRadius: 99, background: C.green, boxShadow: `0 0 ${16 * u}px ${C.green}` }} />
-        <div style={{ position: 'absolute', left: 40 * u, top: 52 * u, fontFamily: SANS, fontSize: 24 * u, letterSpacing: '0.2em', color: 'rgba(255,255,255,0.45)' }}>LABEL PRINTER</div>
+        <div style={{ position: 'absolute', left: 40 * u, top: 52 * u, fontFamily: SANS, fontSize: (ar ? 28 : 24) * u, letterSpacing: ar ? 0 : '0.2em', color: 'rgba(255,255,255,0.45)' }}>{T.printer}</div>
       </div>
     </AbsoluteFill>
   );
@@ -119,13 +128,14 @@ export const Tags: React.FC = () => {
 
 // ── "In under a minute." ───────────────────────────────────────────────────────
 export const Timer: React.FC = () => {
-  const { frame, w, wEnd, dur } = useScene();
+  const { frame, mEnd } = useScene();
+  const { T, ar } = useView();
   const { fps } = useVideoConfig();
   const { width, height, u, portrait } = useLayout();
   const d = (portrait ? 660 : 560) * u;
   const cx = width / 2;
   const cy = height * (portrait ? 0.42 : 0.44);
-  const end = wEnd(50) - 3;
+  const end = mEnd('timerDone') - 3;
   const sweep = tween(frame, 0, end, 0, 0.72, Easing2);
   const ok = frame >= end;
   const pop = spring({ frame: frame - end, fps, config: { damping: 10, stiffness: 180 } });
@@ -159,11 +169,10 @@ export const Timer: React.FC = () => {
             <path d="M6.5 12.5 l3.6 3.6 l7.4 -8" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         ) : (
-          <div style={{ fontSize: d * 0.1, letterSpacing: '0.16em', opacity: 0.7 }}>ORDER #1729</div>
+          <div style={{ fontSize: d * 0.1, letterSpacing: ar ? 0 : '0.16em', opacity: 0.7, direction: ar ? 'rtl' : 'ltr' }}>{T.timerOrder}</div>
         )}
-        <div style={{ marginTop: d * 0.04, fontSize: d * 0.068, opacity: 0.85 }}>7 pieces · receipt + 7 tags</div>
+        <div style={{ marginTop: d * 0.04, fontSize: d * 0.068, opacity: 0.85, direction: ar ? 'rtl' : 'ltr' }}>{T.timerLine}</div>
       </div>
-      <div style={{ display: 'none' }}>{dur + w(47)}</div>
     </AbsoluteFill>
   );
 };
@@ -171,24 +180,25 @@ const Easing2 = (t: number) => 1 - Math.pow(1 - t, 2.2);
 
 // ── "Every scan moves the order forward —" ──────────────────────────────────────
 export const Scan: React.FC = () => {
-  const { frame, w } = useScene();
+  const { frame, m, shot } = useScene();
+  const { T, ar } = useView();
   const { fps } = useVideoConfig();
   const { width, height, u, portrait, phoneH, phoneTop } = useStage();
-  const steps = [w(52), w(53), w(56)];
+  const steps = [m('scan1'), m('scan2'), m('scan3')];
   const n = steps.filter((s) => frame >= s).length;
-  const shot = `shots/m-scan-${n}.jpg`;
+  const still = shot(`m-scan-${n}.jpg`);
   const p = rise(frame, fps);
   const ph = phoneH;
   const pwid = ph * 0.495;
-  const left = portrait ? (width - pwid) / 2 : width * 0.24 - pwid / 2;
+  const left = portrait ? (width - pwid) / 2 : ar ? width * 0.76 - pwid / 2 : width * 0.24 - pwid / 2;
   const nextAt = steps[Math.min(n, 2)];
   const laser = n < 3 ? tween(frame, nextAt - 9, nextAt, 0, 1) : 0;
-  const labels = ['Received', 'In process', 'Ironing', 'Ready for pickup'];
+  const labels = T.steps;
   const colors = ['#64748b', '#0284c7', '#f59e0b', C.green];
   return (
     <AbsoluteFill>
       <NavyBg />
-      <Phone src={shot} h={ph} style={{ left, top: phoneTop + (1 - p) * 120 * u }}>
+      <Phone src={still} h={ph} style={{ left, top: phoneTop + (1 - p) * 120 * u }}>
         {laser > 0 && laser < 1 ? (
           <div
             style={{
@@ -205,7 +215,7 @@ export const Scan: React.FC = () => {
         ) : null}
       </Phone>
       {!portrait ? (
-        <div style={{ position: 'absolute', left: width * 0.46, top: height * 0.2, display: 'flex', flexDirection: 'column', gap: 34 * u }}>
+        <div style={{ position: 'absolute', [ar ? 'right' : 'left']: width * 0.46, top: height * 0.2, display: 'flex', flexDirection: 'column', gap: 34 * u, direction: ar ? 'rtl' : 'ltr' } as React.CSSProperties}>
           {labels.map((l, k) => {
             const on = k <= n;
             const at = k === 0 ? 0 : steps[k - 1];
@@ -225,20 +235,21 @@ export const Scan: React.FC = () => {
 
 // ── "so nothing gets lost." ────────────────────────────────────────────────────
 export const Board: React.FC = () => {
-  const { frame, dur, w } = useScene();
+  const { frame, dur, m, shot } = useScene();
+  const { V, bx } = useView();
   const { fps } = useVideoConfig();
   const { width, height, u, portrait, pw, panelTop } = useStage();
-  const from: Rect = portrait ? { x: 470, y: 120, w: 1250, h: 1480 } : { x: 200, y: 60, w: 2680, h: 1675 };
-  const to: Rect = portrait ? { x: 1590, y: 120, w: 1250, h: 1480 } : { x: 1450, y: 180, w: 1430, h: 894 };
+  const from: Rect = V(portrait ? { x: 470, y: 120, w: 1250, h: 1480 } : { x: 200, y: 60, w: 2680, h: 1675 });
+  const to: Rect = V(portrait ? { x: 1590, y: 120, w: 1250, h: 1480 } : { x: 1450, y: 180, w: 1430, h: 894 });
   const ph = portrait ? pw * (from.h / from.w) : pw * 0.625;
-  const m = tween(frame, 4, dur - 4, 0, 1, IN_OUT);
-  const ready = centre(B['board.ready']);
-  const glow = tween(frame, w(61) - 3, w(61) + 10, 0, 1);
+  const pan = tween(frame, 4, dur - 4, 0, 1, IN_OUT);
+  const ready = centre(bx('board.ready'));
+  const glow = tween(frame, m('boardGlow') - 3, m('boardGlow') + 10, 0, 1);
   const p = rise(frame, fps);
   return (
     <AbsoluteFill>
       <NavyBg />
-      <Panel src="shots/d-board.jpg" img={DESK} from={from} to={to} p={m} w={pw} h={ph} style={{ left: (width - pw) / 2, top: panelTop + (portrait ? height * 0.03 : 0), scale: interpolate(p, [0, 1], [0.94, 1]) }}>
+      <Panel src={shot('d-board.jpg')} img={DESK} from={from} to={to} p={pan} w={pw} h={ph} style={{ left: (width - pw) / 2, top: panelTop + (portrait ? height * 0.03 : 0), scale: interpolate(p, [0, 1], [0.94, 1]) }}>
         <ReadyGlow x={ready.x} y={ready.y} glow={glow} />
       </Panel>
       <div style={{ display: 'none' }}>{u}</div>
@@ -267,25 +278,26 @@ const ReadyGlow: React.FC<{ x: number; y: number; glow: number }> = ({ x, y, glo
 
 // ── "One tap, and the customer gets it" ─────────────────────────────────────────
 export const Tap: React.FC = () => {
-  const { frame, w } = useScene();
+  const { frame, m, shot } = useScene();
+  const { V, bx, ar } = useView();
   const { fps } = useVideoConfig();
   const { width, height, u, portrait, pw, panelTop } = useStage();
-  const view: Rect = portrait ? { x: 520, y: 170, w: 1100, h: 820 } : FULL;
-  const view2: Rect = portrait ? { x: 1000, y: 170, w: 1100, h: 820 } : FULL;
+  const view: Rect = V(portrait ? { x: 520, y: 170, w: 1100, h: 820 } : FULL);
+  const view2: Rect = V(portrait ? { x: 1000, y: 170, w: 1100, h: 820 } : FULL);
   const ph = portrait ? pw * (view.h / view.w) : pw * 0.625 + 44 * u;
-  const btn = centre(B['order.whatsappReady']);
-  const click = w(70);
+  const btn = centre(bx('order.whatsappReady'));
+  const click = m('tapClick');
   const pan = tween(frame, 2, click - 2, 0, 1, IN_OUT);
   const q = tween(frame, 0, click, 0, 1, IN_OUT);
-  const start = { x: btn.x + 700, y: btn.y + 900 };
+  const start = { x: btn.x + (ar ? -700 : 700), y: btn.y + 900 };
   const cx = start.x + (btn.x - start.x) * q;
   const cy = start.y + (btn.y - start.y) * q;
   const p = rise(frame, fps);
   return (
     <AbsoluteFill>
       <NavyBg />
-      <Panel src="shots/d-order-ready.jpg" img={DESK} from={view} to={view2} p={pan} w={pw} h={ph} chrome={!portrait} style={{ left: (width - pw) / 2, top: panelTop + (portrait ? height * 0.1 : 0), translate: `0px ${(1 - p) * 60 * u}px`, scale: interpolate(p, [0, 1], [0.94, 1]) }}>
-        <ButtonPulse b={B['order.whatsappReady']} at={click} />
+      <Panel src={shot('d-order-ready.jpg')} img={DESK} from={view} to={view2} p={pan} w={pw} h={ph} chrome={!portrait} style={{ left: (width - pw) / 2, top: panelTop + (portrait ? height * 0.1 : 0), translate: `0px ${(1 - p) * 60 * u}px`, scale: interpolate(p, [0, 1], [0.94, 1]) }}>
+        <ButtonPulse b={bx('order.whatsappReady')} at={click} />
         <PanelCursor x={cx} y={cy} click={click} />
       </Panel>
     </AbsoluteFill>
@@ -315,20 +327,21 @@ const ButtonPulse: React.FC<{ b: { x: number; y: number; w: number; h: number };
 
 // ── "on WhatsApp: your order is ready." ────────────────────────────────────────
 export const Chat: React.FC = () => {
-  const { frame, w } = useScene();
+  const { frame, m } = useScene();
+  const { T, ar } = useView();
   const { fps } = useVideoConfig();
   const { width, u, portrait, phoneH, phoneTop } = useStage();
   const ph = phoneH;
   const pwid = ph * 0.495;
-  const drop = spring({ frame: frame - (w(77) - 2), fps, config: { damping: 15, stiffness: 160 } });
-  const hl = tween(frame, w(78), w(81) + 4, 0, 1);
+  const drop = spring({ frame: frame - (m('chatIn') - 2), fps, config: { damping: 15, stiffness: 160 } });
+  const hl = tween(frame, m('chatHlFrom'), m('chatHlTo') + 4, 0, 1);
   const f = ph / 1000;
   return (
     <AbsoluteFill>
       <NavyBg />
       <Phone src="" h={ph} style={{ left: (width - pwid) / 2, top: phoneTop }} screenStyle={{ background: `radial-gradient(circle at 30% 20%, #3b6fd1 0%, #143066 45%, #050d1f 100%)` }}>
         <div style={{ position: 'absolute', top: 120 * f, left: 0, right: 0, textAlign: 'center', fontFamily: SANS, color: '#fff' }}>
-          <div style={{ fontSize: 30 * f, opacity: 0.85 }}>Sunday 6 December</div>
+          <div style={{ fontSize: 30 * f, opacity: 0.85 }}>{T.lockDate}</div>
           <div style={{ fontSize: 150 * f, fontWeight: 500, lineHeight: 1.05, letterSpacing: '-0.02em' }}>1:14</div>
         </div>
         <div
@@ -346,6 +359,7 @@ export const Chat: React.FC = () => {
             opacity: Math.min(1, drop * 1.6),
             translate: `0px ${(1 - drop) * -160 * f}px`,
             scale: interpolate(drop, [0, 1], [0.92, 1]),
+            direction: ar ? 'rtl' : 'ltr',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 * f, marginBottom: 10 * f }}>
@@ -354,13 +368,14 @@ export const Chat: React.FC = () => {
                 <path d="M4 5 h16 a2 2 0 0 1 2 2 v9 a2 2 0 0 1 -2 2 h-9 l-5 4 v-4 h-2 a2 2 0 0 1 -2 -2 v-9 a2 2 0 0 1 2 -2 z" fill="#fff" />
               </svg>
             </div>
-            <div style={{ fontSize: 24 * f, letterSpacing: '0.06em', color: '#555', textTransform: 'uppercase' }}>WhatsApp</div>
-            <div style={{ marginLeft: 'auto', fontSize: 22 * f, color: '#777' }}>now</div>
+            <div style={{ fontSize: 24 * f, letterSpacing: ar ? 0 : '0.06em', color: '#555', textTransform: 'uppercase' }}>{T.chatApp}</div>
+            <div style={{ marginInlineStart: 'auto', fontSize: 22 * f, color: '#777' }}>{T.chatNow}</div>
           </div>
           <div style={{ fontSize: 30 * f, fontWeight: 600 }}>Pearl Fresh Laundry</div>
           <div style={{ fontSize: 27 * f, lineHeight: 1.32, color: '#222', marginTop: 4 * f }}>
-            Dear Mohamed Al-Sayed, your order #1729 at Pearl Fresh Laundry{' '}
-            <span style={{ background: `rgba(31,180,98,${0.28 * hl})`, borderRadius: 6 * f, padding: `0 ${4 * f}px`, fontWeight: hl > 0.5 ? 600 : 400 }}>is ready for pickup.</span> Amount due: BHD 0.000. Thank you!
+            {T.chatText[0]}
+            <span style={{ background: `rgba(31,180,98,${0.28 * hl})`, borderRadius: 6 * f, padding: `0 ${4 * f}px`, fontWeight: hl > 0.5 ? 600 : 400 }}>{T.chatText[1]}</span>
+            {T.chatText[2]}
           </div>
         </div>
       </Phone>
@@ -371,11 +386,12 @@ export const Chat: React.FC = () => {
 
 // ── "Or they track it live, in the Ghassla app." ─────────────────────────────────
 export const App: React.FC = () => {
-  const { frame, w } = useScene();
+  const { frame, m, shot } = useScene();
+  const { T, ar } = useView();
   const { fps } = useVideoConfig();
   const { width, height, u, portrait, phoneH, phoneTop } = useStage();
-  const switches = [w(84), w(86), w(89)];
-  const shots = ['shots/app-live-02-placed.jpg', 'shots/app-live-03-track-02.jpg', 'shots/app-live-03-track-04.jpg', 'shots/app-live-03-track-06.jpg'];
+  const switches = [m('app1'), m('app2'), m('app3')];
+  const shots = ['app-live-02-placed.jpg', 'app-live-03-track-02.jpg', 'app-live-03-track-04.jpg', 'app-live-03-track-06.jpg'].map((n) => shot(n));
   const n = switches.filter((s) => frame >= s).length;
   const ph = phoneH;
   const pwid = ph * 0.495;
@@ -386,7 +402,7 @@ export const App: React.FC = () => {
   return (
     <AbsoluteFill>
       <NavyBg />
-      {!portrait ? <Phone src="shots/app-en-02-home.jpg" h={ph} style={{ left: width / 2 + 30 * u, top: phoneTop + (1 - p) * 120 * u, rotate: '3deg' }} /> : null}
+      {!portrait ? <Phone src={shot('app-en-02-home.jpg')} h={ph} style={{ left: width / 2 + 30 * u, top: phoneTop + (1 - p) * 120 * u, rotate: '3deg' }} /> : null}
       <Phone src={shots[n]} h={ph} style={{ left, top: phoneTop + (1 - p) * 120 * u, rotate: portrait ? '0deg' : '-3deg' }}>
         <AbsoluteFill style={{ background: C.blue, opacity: flash * 0.25 }} />
       </Phone>
@@ -402,17 +418,17 @@ export const App: React.FC = () => {
           fontFamily: SANS,
           fontWeight: 700,
           fontSize: 30 * u,
-          letterSpacing: '0.12em',
+          letterSpacing: ar ? 0 : '0.12em',
           display: 'flex',
           alignItems: 'center',
           gap: 12 * u,
           boxShadow: `0 ${8 * u}px ${30 * u}px rgba(229,72,77,0.45)`,
-          opacity: tween(frame, w(86) - 4, w(86) + 2, 0, 1),
-          scale: tween(frame, w(86) - 4, w(86) + 6, 1.4, 1, BACK),
+          opacity: tween(frame, m('app2') - 4, m('app2') + 2, 0, 1),
+          scale: tween(frame, m('app2') - 4, m('app2') + 6, 1.4, 1, BACK),
         }}
       >
         <div style={{ width: 14 * u, height: 14 * u, borderRadius: 99, background: '#fff', opacity: 0.4 + 0.6 * live }} />
-        LIVE
+        {T.live}
       </div>
       <div style={{ display: 'none' }}>{height}</div>
     </AbsoluteFill>
@@ -421,7 +437,8 @@ export const App: React.FC = () => {
 
 // ── "Prepaid balances." ────────────────────────────────────────────────────────
 export const Wallet: React.FC = () => {
-  const { frame } = useScene();
+  const { frame, shot } = useScene();
+  const { bx } = useView();
   const { fps } = useVideoConfig();
   const { width, height, u, portrait, phoneH, phoneTop } = useStage();
   const ph = phoneH;
@@ -429,13 +446,13 @@ export const Wallet: React.FC = () => {
   const p = rise(frame, fps);
   const chip = spring({ frame: frame - 8, fps, config: { damping: 12, stiffness: 150 } });
   const cw = (portrait ? 620 : 600) * u;
-  const card = box2x(B['packages.first'], 4);
+  const card = box2x(bx('packages.first'), 4);
   return (
     <AbsoluteFill>
       <NavyBg />
-      <Phone src="shots/app-en-05-wallet.jpg" h={ph} style={{ left: portrait ? (width - pwid) / 2 - 90 * u : width * 0.3 - pwid / 2, top: phoneTop + (1 - p) * 120 * u, rotate: '-3deg' }} />
+      <Phone src={shot('app-en-05-wallet.jpg')} h={ph} style={{ left: portrait ? (width - pwid) / 2 - 90 * u : width * 0.3 - pwid / 2, top: phoneTop + (1 - p) * 120 * u, rotate: '-3deg' }} />
       <Panel
-        src="shots/d-packages.jpg"
+        src={shot('d-packages.jpg')}
         img={DESK}
         from={card}
         w={cw}
@@ -455,16 +472,17 @@ export const Wallet: React.FC = () => {
 
 // ── "Packages." ────────────────────────────────────────────────────────────────
 export const Packages: React.FC = () => {
-  const { frame, dur } = useScene();
+  const { frame, dur, shot } = useScene();
+  const { V } = useView();
   const { width, height, u, portrait, pw } = useStage();
-  const from: Rect = portrait ? { x: 970, y: 330, w: 1000, h: 640 } : { x: 960, y: 320, w: 1720, h: 720 };
-  const to: Rect = portrait ? { x: 990, y: 340, w: 900, h: 576 } : { x: 1000, y: 340, w: 1500, h: 620 };
+  const from: Rect = V(portrait ? { x: 970, y: 330, w: 1000, h: 640 } : { x: 960, y: 320, w: 1720, h: 720 });
+  const to: Rect = V(portrait ? { x: 990, y: 340, w: 900, h: 576 } : { x: 1000, y: 340, w: 1500, h: 620 });
   const ph = pw * (from.h / from.w);
   const m = tween(frame, 0, dur, 0, 1, OUT);
   return (
     <AbsoluteFill>
       <NavyBg />
-      <Panel src="shots/d-packages.jpg" img={DESK} from={from} to={to} p={m} w={pw} h={ph} style={{ left: (width - pw) / 2, top: height * (portrait ? 0.3 : 0.22), scale: tween(frame, 0, 6, 1.08, 1) }} />
+      <Panel src={shot('d-packages.jpg')} img={DESK} from={from} to={to} p={m} w={pw} h={ph} style={{ left: (width - pw) / 2, top: height * (portrait ? 0.3 : 0.22), scale: tween(frame, 0, 6, 1.08, 1) }} />
       <div style={{ display: 'none' }}>{u}</div>
     </AbsoluteFill>
   );
@@ -472,7 +490,7 @@ export const Packages: React.FC = () => {
 
 // ── "Credit accounts with monthly statements." ──────────────────────────────────
 export const Statement: React.FC = () => {
-  const { frame, dur } = useScene();
+  const { frame, dur, shot } = useScene();
   const { fps } = useVideoConfig();
   const { width, height, u, portrait } = useLayout();
   const dw = (portrait ? 880 : 760) * u;
@@ -495,7 +513,7 @@ export const Statement: React.FC = () => {
             translate: `0px ${(1 - p) * 300 * u}px`,
           }}
         >
-          <Img src={staticFile('shots/doc-invoice.jpg')} style={{ width: '100%', height: '100%' }} />
+          <Img src={shot('doc-invoice.jpg')} style={{ width: '100%', height: '100%' }} />
         </div>
         <div
           style={{
@@ -512,7 +530,7 @@ export const Statement: React.FC = () => {
             transform: `rotateX(${(1 - p) * 30}deg)`,
           }}
         >
-          <Img src={staticFile('shots/doc-statement.jpg')} style={{ width: '100%', height: '100%' }} />
+          <Img src={shot('doc-statement.jpg')} style={{ width: '100%', height: '100%' }} />
         </div>
       </AbsoluteFill>
     </AbsoluteFill>
@@ -521,7 +539,7 @@ export const Statement: React.FC = () => {
 
 // ── "And the owner?" ───────────────────────────────────────────────────────────
 export const Owner: React.FC = () => {
-  const { frame } = useScene();
+  const { frame, shot } = useScene();
   const { fps } = useVideoConfig();
   const { width, u, portrait, phoneH, phoneTop } = useStage();
   const p = spring({ frame, fps, config: { damping: 14, stiffness: 110 } });
@@ -529,7 +547,7 @@ export const Owner: React.FC = () => {
   return (
     <AbsoluteFill>
       <NavyBg glow={1.4} />
-      <Phone src="shots/m-dashboard.jpg" h={phoneH} style={{ left: (width - pwid) / 2, top: phoneTop + (1 - p) * 700 * u, rotate: `${(1 - p) * -14}deg` }} />
+      <Phone src={shot('m-dashboard.jpg')} h={phoneH} style={{ left: (width - pwid) / 2, top: phoneTop + (1 - p) * 700 * u, rotate: `${(1 - p) * -14}deg` }} />
       <div style={{ display: 'none' }}>{String(portrait)}</div>
     </AbsoluteFill>
   );
@@ -537,23 +555,23 @@ export const Owner: React.FC = () => {
 
 // ── "Sees every dinar, from anywhere." ─────────────────────────────────────────
 export const Dashboard: React.FC = () => {
-  const { frame, w, dur } = useScene();
+  const { frame, m, dur, shot } = useScene();
   const { fps } = useVideoConfig();
   const { width, height, u, portrait, phoneH, phoneTop } = useStage();
-  const out = tween(frame, w(112) - 4, w(112) + 12, 0, 1, IN_OUT);
+  const out = tween(frame, m('dashOut') - 4, m('dashOut') + 12, 0, 1, IN_OUT);
   const pwid = phoneH * 0.495;
   const lw = portrait ? width * 0.94 : width * 0.62;
   const lh = lw * 0.625 + 44 * u;
-  const p = spring({ frame: frame - (w(112) - 4), fps, config: { damping: 16, stiffness: 120 } });
+  const p = spring({ frame: frame - (m('dashOut') - 4), fps, config: { damping: 16, stiffness: 120 } });
   const phoneScale = interpolate(out, [0, 1], [1, portrait ? 0.62 : 0.78]);
   const phoneX = interpolate(out, [0, 1], [(width - pwid) / 2, portrait ? width - pwid * 0.86 : width * 0.74 - pwid / 2]);
   const phoneY = interpolate(out, [0, 1], [phoneTop, portrait ? height * 0.36 : phoneTop + 40 * u]);
   return (
     <AbsoluteFill>
       <NavyBg glow={1.2} />
-      {frame >= w(112) - 4 ? (
+      {frame >= m('dashOut') - 4 ? (
         <Panel
-          src="shots/d-dashboard.jpg"
+          src={shot('d-dashboard.jpg')}
           img={DESK}
           from={FULL}
           w={lw}
@@ -562,7 +580,7 @@ export const Dashboard: React.FC = () => {
           style={{ left: portrait ? (width - lw) / 2 : width * 0.08, top: portrait ? height * 0.12 : height * 0.12, opacity: Math.min(1, p * 1.4), scale: interpolate(p, [0, 1], [0.85, 1]) }}
         />
       ) : null}
-      <Phone src="shots/m-dashboard-2.jpg" h={phoneH} style={{ left: phoneX, top: phoneY, scale: phoneScale, transformOrigin: '0 0' }} />
+      <Phone src={shot('m-dashboard-2.jpg')} h={phoneH} style={{ left: phoneX, top: phoneY, scale: phoneScale, transformOrigin: '0 0' }} />
       <div style={{ display: 'none' }}>{dur}</div>
     </AbsoluteFill>
   );
@@ -570,19 +588,20 @@ export const Dashboard: React.FC = () => {
 
 // ── "Cash closed every night." ─────────────────────────────────────────────────
 export const Cash: React.FC = () => {
-  const { frame, w } = useScene();
+  const { frame, m, shot } = useScene();
+  const { V, T, ar } = useView();
   const { fps } = useVideoConfig();
   const { width, height, u, portrait, pw } = useStage();
-  const view: Rect = portrait ? { x: 810, y: 290, w: 880, h: 880 } : { x: 800, y: 260, w: 1720, h: 920 };
+  const view: Rect = V(portrait ? { x: 810, y: 290, w: 880, h: 880 } : { x: 800, y: 260, w: 1720, h: 920 });
   const ph = pw * (view.h / view.w);
   const top = height * (portrait ? 0.24 : 0.16);
-  const stamp = spring({ frame: frame - w(117), fps, config: { damping: 11, stiffness: 220, mass: 0.6 } });
+  const stamp = spring({ frame: frame - m('cashStamp'), fps, config: { damping: 11, stiffness: 220, mass: 0.6 } });
   const p = rise(frame, fps);
   return (
     <AbsoluteFill>
       <NavyBg />
-      <Panel src="shots/d-cash-counted.jpg" img={DESK} from={view} w={pw} h={ph} style={{ left: (width - pw) / 2, top, scale: interpolate(p, [0, 1], [0.94, 1]) }} />
-      {frame >= w(117) ? (
+      <Panel src={shot('d-cash-counted.jpg')} img={DESK} from={view} w={pw} h={ph} style={{ left: (width - pw) / 2, top, scale: interpolate(p, [0, 1], [0.94, 1]) }} />
+      {frame >= m('cashStamp') ? (
         <div
           style={{
             position: 'absolute',
@@ -599,8 +618,9 @@ export const Cash: React.FC = () => {
             background: 'rgba(255,255,255,0.86)',
             fontFamily: SANS,
             fontWeight: 700,
-            fontSize: (portrait ? 92 : 100) * u,
-            letterSpacing: '0.06em',
+            fontSize: (portrait ? (ar ? 84 : 92) : 100) * u,
+            letterSpacing: ar ? 0 : '0.06em',
+            direction: ar ? 'rtl' : 'ltr',
             display: 'flex',
             alignItems: 'center',
             gap: 22 * u,
@@ -612,7 +632,7 @@ export const Cash: React.FC = () => {
             <rect x="4" y="10" width="16" height="11" rx="2.5" fill={C.green} />
             <path d="M8 10 V7 a4 4 0 0 1 8 0 V10" fill="none" stroke={C.green} strokeWidth="2.6" />
           </svg>
-          DAY CLOSED
+          {T.stamp}
         </div>
       ) : null}
     </AbsoluteFill>
@@ -621,26 +641,27 @@ export const Cash: React.FC = () => {
 
 // ── "VAT ready to file." ───────────────────────────────────────────────────────
 export const Vat: React.FC = () => {
-  const { frame, w } = useScene();
+  const { frame, m, shot } = useScene();
+  const { V, bx, ar } = useView();
   const { fps } = useVideoConfig();
   const { width, height, u, portrait, pw } = useStage();
-  const from: Rect = portrait ? { x: 1630, y: 200, w: 1240, h: 830 } : { x: 1080, y: 200, w: 1780, h: 860 };
-  const to: Rect = portrait ? { x: 1650, y: 210, w: 1200, h: 803 } : { x: 1500, y: 220, w: 1360, h: 657 };
+  const from: Rect = V(portrait ? { x: 1630, y: 200, w: 1240, h: 830 } : { x: 1080, y: 200, w: 1780, h: 860 });
+  const to: Rect = V(portrait ? { x: 1650, y: 210, w: 1200, h: 803 } : { x: 1500, y: 220, w: 1360, h: 657 });
   const ph = pw * (from.h / from.w);
   const top = height * (portrait ? 0.2 : 0.16);
-  const m = tween(frame, 4, w(121), 0, 1, IN_OUT);
+  const mv = tween(frame, 4, m('vatClick'), 0, 1, IN_OUT);
   const p = rise(frame, fps);
-  const out = B['vat.output'];
-  const pdf = centre(B['vat.pdf']);
-  const glow = tween(frame, w(118), w(118) + 8, 0, 1);
-  const cq = tween(frame, w(119), w(121), 0, 1, IN_OUT);
-  const start = { x: pdf.x - 500, y: pdf.y + 600 };
+  const out = bx('vat.output');
+  const pdf = centre(bx('vat.pdf'));
+  const glow = tween(frame, m('vatGlow'), m('vatGlow') + 8, 0, 1);
+  const cq = tween(frame, m('vatMove'), m('vatClick'), 0, 1, IN_OUT);
+  const start = { x: pdf.x + (ar ? 500 : -500), y: pdf.y + 600 };
   return (
     <AbsoluteFill>
       <NavyBg />
-      <Panel src="shots/d-report-vat.jpg" img={DESK} from={from} to={to} p={m} w={pw} h={ph} style={{ left: (width - pw) / 2, top, scale: interpolate(p, [0, 1], [0.94, 1]) }}>
+      <Panel src={shot('d-report-vat.jpg')} img={DESK} from={from} to={to} p={mv} w={pw} h={ph} style={{ left: (width - pw) / 2, top, scale: interpolate(p, [0, 1], [0.94, 1]) }}>
         <BoxGlow b={out} glow={glow} />
-        <PanelCursor x={start.x + (pdf.x - start.x) * cq} y={start.y + (pdf.y - start.y) * cq} click={w(121)} />
+        <PanelCursor x={start.x + (pdf.x - start.x) * cq} y={start.y + (pdf.y - start.y) * cq} click={m('vatClick')} />
       </Panel>
       <div style={{ display: 'none' }}>{u}</div>
     </AbsoluteFill>
@@ -668,11 +689,11 @@ const BoxGlow: React.FC<{ b: { x: number; y: number; w: number; h: number }; glo
 
 // ── "In Arabic and English." ───────────────────────────────────────────────────
 export const Langs: React.FC = () => {
-  const { frame, w } = useScene();
+  const { frame, m, shot } = useScene();
   const { fps } = useVideoConfig();
   const { width, height, u, portrait } = useLayout();
   const a = spring({ frame, fps, config: { damping: 15, stiffness: 130 } });
-  const e = spring({ frame: frame - (w(130) - 3), fps, config: { damping: 15, stiffness: 130 } });
+  const e = spring({ frame: frame - (m('langEn') - 3), fps, config: { damping: 15, stiffness: 130 } });
   const pw = portrait ? width * 0.9 : width * 0.45;
   const view: Rect = { x: 0, y: 0, w: 2880, h: 1800 };
   const ph = pw * 0.625;
@@ -694,11 +715,11 @@ export const Langs: React.FC = () => {
     <AbsoluteFill>
       <NavyBg />
       <div style={{ position: 'absolute', ...pos[0], width: pw, height: ph, translate: `0px ${(1 - a) * 80 * u}px`, scale: interpolate(a, [0, 1], [0.94, 1]) }}>
-        <Panel src="shots/a-pos.jpg" img={DESK} from={view} w={pw} h={ph} style={{ left: 0, top: 0 }} />
+        <Panel src={shot('a-pos.jpg', true)} img={DESK} from={view} w={pw} h={ph} style={{ left: 0, top: 0 }} />
         {label('العربية', true)}
       </div>
       <div style={{ position: 'absolute', ...pos[1], width: pw, height: ph, opacity: Math.min(1, e * 1.5), translate: `0px ${(1 - e) * 80 * u}px` }}>
-        <Panel src="shots/p-09-pick7.jpg" img={DESK} from={view} w={pw} h={ph} style={{ left: 0, top: 0 }} />
+        <Panel src={shot('p-09-pick7.jpg', true)} img={DESK} from={view} w={pw} h={ph} style={{ left: 0, top: 0 }} />
         {label('English', false)}
       </div>
     </AbsoluteFill>
@@ -716,7 +737,8 @@ const CURRENCIES = [
 ] as const;
 
 export const Currency: React.FC = () => {
-  const { frame, w, wEnd } = useScene();
+  const { frame, m, mEnd } = useScene();
+  const { T, ar } = useView();
   const { fps } = useVideoConfig();
   const { width, height, u, portrait } = useLayout();
   const cols = portrait ? 2 : 3;
@@ -727,8 +749,8 @@ export const Currency: React.FC = () => {
   const rows = CURRENCIES.length / cols;
   const gh = rows * th + (rows - 1) * gap;
   const top0 = height * (portrait ? 0.62 : 0.6) - gh / 2;
-  const a = w(131);
-  const b = wEnd(134);
+  const a = m('curFrom');
+  const b = mEnd('curTo');
   return (
     <AbsoluteFill>
       <NavyBg glow={1.2} />
@@ -764,7 +786,7 @@ export const Currency: React.FC = () => {
             <div style={{ fontSize: 104 * u, fontWeight: 700, letterSpacing: '0.02em', lineHeight: 1 }}>{code}</div>
             <div style={{ display: 'flex', gap: 18 * u, alignItems: 'baseline', marginTop: 12 * u }}>
               <span style={{ fontSize: 44 * u, color: C.cyan, direction: 'rtl' }}>{sym}</span>
-              <span style={{ fontSize: 32 * u, opacity: 0.75 }}>{country}</span>
+              <span style={{ fontSize: 32 * u, opacity: 0.75 }}>{ar ? T.countries[k] : country}</span>
             </div>
           </div>
         );

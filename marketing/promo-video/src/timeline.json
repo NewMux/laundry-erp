@@ -65,7 +65,7 @@
   },
   {
    "i": 10,
-   "text": "it\u2026",
+   "text": "it…",
    "start": 3.53,
    "end": 3.93
   },
@@ -167,7 +167,7 @@
   },
   {
    "i": 27,
-   "text": "debts\u2026",
+   "text": "debts…",
    "start": 10.68,
    "end": 11.48
   },
@@ -347,7 +347,7 @@
   },
   {
    "i": 57,
-   "text": "\u2014",
+   "text": "—",
    "start": 25.75,
    "end": 25.803
   },
@@ -1291,5 +1291,256 @@
    "start": 62.313,
    "end": 67.0
   }
- ]
+ ],
+ "titles": {
+  "title1": [
+   38,
+   40
+  ],
+  "title2": [
+   64,
+   68
+  ],
+  "title3": [
+   93,
+   97
+  ]
+ },
+ "marks": {
+  "counterHit": {
+   "i": 13,
+   "start": 4.25,
+   "end": 4.81
+  },
+  "missingHit": {
+   "i": 17,
+   "start": 6.44,
+   "end": 7.12
+  },
+  "buzz1": {
+   "i": 20,
+   "start": 7.88,
+   "end": 8.2
+  },
+  "buzz2": {
+   "i": 21,
+   "start": 8.28,
+   "end": 8.52
+  },
+  "buzz3": {
+   "i": 22,
+   "start": 8.6,
+   "end": 9.16
+  },
+  "pen1": {
+   "i": 25,
+   "start": 10.36,
+   "end": 10.52
+  },
+  "pen2": {
+   "i": 29,
+   "start": 11.8,
+   "end": 12.2
+  },
+  "owedShow": {
+   "i": 28,
+   "start": 11.56,
+   "end": 11.64
+  },
+  "owedCircle": {
+   "i": 29,
+   "start": 11.8,
+   "end": 12.2
+  },
+  "fixHit": {
+   "i": 32,
+   "start": 13.7,
+   "end": 14.3
+  },
+  "card1": {
+   "i": 33,
+   "start": 14.5,
+   "end": 14.74
+  },
+  "card2": {
+   "i": 34,
+   "start": 14.9,
+   "end": 15.14
+  },
+  "card3": {
+   "i": 35,
+   "start": 15.3,
+   "end": 15.78
+  },
+  "tapsFrom": {
+   "i": 41,
+   "start": 19.43,
+   "end": 19.67
+  },
+  "tapsTo": {
+   "i": 43,
+   "start": 20.15,
+   "end": 20.55
+  },
+  "printFrom": {
+   "i": 44,
+   "start": 20.71,
+   "end": 20.95
+  },
+  "printTo": {
+   "i": 46,
+   "start": 21.59,
+   "end": 21.91
+  },
+  "timerFrom": {
+   "i": 47,
+   "start": 22.15,
+   "end": 22.23
+  },
+  "timerDone": {
+   "i": 50,
+   "start": 22.79,
+   "end": 23.39
+  },
+  "scan1": {
+   "i": 52,
+   "start": 23.99,
+   "end": 24.31
+  },
+  "scan2": {
+   "i": 53,
+   "start": 24.39,
+   "end": 24.63
+  },
+  "scan3": {
+   "i": 56,
+   "start": 25.11,
+   "end": 25.51
+  },
+  "boardGlow": {
+   "i": 61,
+   "start": 26.71,
+   "end": 27.39
+  },
+  "tapClick": {
+   "i": 70,
+   "start": 31.61,
+   "end": 32.01
+  },
+  "chatIn": {
+   "i": 77,
+   "start": 33.21,
+   "end": 34.01
+  },
+  "chatHlFrom": {
+   "i": 78,
+   "start": 34.09,
+   "end": 34.17
+  },
+  "chatHlTo": {
+   "i": 81,
+   "start": 34.81,
+   "end": 35.33
+  },
+  "app1": {
+   "i": 84,
+   "start": 36.01,
+   "end": 36.17
+  },
+  "app2": {
+   "i": 86,
+   "start": 36.41,
+   "end": 36.89
+  },
+  "app3": {
+   "i": 89,
+   "start": 37.13,
+   "end": 37.45
+  },
+  "bell1": {
+   "i": 98,
+   "start": 41.95,
+   "end": 42.35
+  },
+  "bell2": {
+   "i": 99,
+   "start": 42.43,
+   "end": 43.19
+  },
+  "bell3": {
+   "i": 100,
+   "start": 43.31,
+   "end": 44.07
+  },
+  "countFrom": {
+   "i": 109,
+   "start": 47.82,
+   "end": 48.14
+  },
+  "countTo": {
+   "i": 111,
+   "start": 48.54,
+   "end": 49.02
+  },
+  "dashOut": {
+   "i": 112,
+   "start": 49.1,
+   "end": 49.18
+  },
+  "cashStamp": {
+   "i": 117,
+   "start": 51.5,
+   "end": 51.98
+  },
+  "vatGlow": {
+   "i": 118,
+   "start": 52.14,
+   "end": 52.78
+  },
+  "vatMove": {
+   "i": 119,
+   "start": 52.94,
+   "end": 53.1
+  },
+  "vatClick": {
+   "i": 121,
+   "start": 53.34,
+   "end": 54.02
+  },
+  "systemMerge": {
+   "i": 124,
+   "start": 55.94,
+   "end": 56.1
+  },
+  "langAr": {
+   "i": 128,
+   "start": 58.8,
+   "end": 59.28
+  },
+  "langEn": {
+   "i": 130,
+   "start": 59.52,
+   "end": 60.12
+  },
+  "curFrom": {
+   "i": 131,
+   "start": 60.24,
+   "end": 60.32
+  },
+  "curTo": {
+   "i": 134,
+   "start": 61.12,
+   "end": 61.68
+  },
+  "ctaHead": {
+   "i": 135,
+   "start": 62.38,
+   "end": 62.46
+  },
+  "ctaPill": {
+   "i": 138,
+   "start": 63.34,
+   "end": 63.5
+  }
+ }
 }

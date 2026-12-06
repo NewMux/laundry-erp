@@ -2,101 +2,507 @@
   "fps": 30,
   "leadIn": 0.25,
   "tail": 2.7,
+  "voice": "narration-en",
   "lines": [
-    { "from": 0, "to": 7 },
-    { "from": 8, "to": 13 },
-    { "from": 14, "to": 17, "extra": 0.35 },
-    { "from": 18, "to": 22 },
-    { "from": 23, "to": 30 },
-    { "from": 31, "to": 35, "extra": 0.3 },
-    { "from": 36, "to": 37, "extra": 0.45 },
-    { "from": 38, "to": 40 },
-    { "from": 41, "to": 50 },
-    { "from": 51, "to": 61 },
-    { "from": 62, "to": 63, "extra": 0.5 },
-    { "from": 64, "to": 68 },
-    { "from": 69, "to": 81 },
-    { "from": 82, "to": 90 },
-    { "from": 91, "to": 92, "extra": 0.5 },
-    { "from": 93, "to": 97 },
-    { "from": 98, "to": 105 },
-    { "from": 106, "to": 113, "extra": 0.35 },
-    { "from": 114, "to": 121 },
-    { "from": 122, "to": 125, "extra": 0.6 },
-    { "from": 126, "to": 126, "extra": 0.5 },
-    { "from": 127, "to": 134, "extra": 0.2 },
-    { "from": 135, "to": 140, "extra": 0.3 }
+    {
+      "from": 0,
+      "to": 7
+    },
+    {
+      "from": 8,
+      "to": 13
+    },
+    {
+      "from": 14,
+      "to": 17,
+      "extra": 0.35
+    },
+    {
+      "from": 18,
+      "to": 22
+    },
+    {
+      "from": 23,
+      "to": 30
+    },
+    {
+      "from": 31,
+      "to": 35,
+      "extra": 0.3
+    },
+    {
+      "from": 36,
+      "to": 37,
+      "extra": 0.45
+    },
+    {
+      "from": 38,
+      "to": 40
+    },
+    {
+      "from": 41,
+      "to": 50
+    },
+    {
+      "from": 51,
+      "to": 61
+    },
+    {
+      "from": 62,
+      "to": 63,
+      "extra": 0.5
+    },
+    {
+      "from": 64,
+      "to": 68
+    },
+    {
+      "from": 69,
+      "to": 81
+    },
+    {
+      "from": 82,
+      "to": 90
+    },
+    {
+      "from": 91,
+      "to": 92,
+      "extra": 0.5
+    },
+    {
+      "from": 93,
+      "to": 97
+    },
+    {
+      "from": 98,
+      "to": 105
+    },
+    {
+      "from": 106,
+      "to": 113,
+      "extra": 0.35
+    },
+    {
+      "from": 114,
+      "to": 121
+    },
+    {
+      "from": 122,
+      "to": 125,
+      "extra": 0.6
+    },
+    {
+      "from": 126,
+      "to": 126,
+      "extra": 0.5
+    },
+    {
+      "from": 127,
+      "to": 134,
+      "extra": 0.2
+    },
+    {
+      "from": 135,
+      "to": 140,
+      "extra": 0.3
+    }
   ],
   "captions": [
-    { "from": 0, "to": 1 },
-    { "from": 2, "to": 4 },
-    { "from": 5, "to": 7, "emph": [7] },
-    { "from": 8, "to": 10 },
-    { "from": 11, "to": 13, "emph": [13] },
-    { "from": 14, "to": 15 },
-    { "from": 16, "to": 17, "emph": [17] },
-    { "from": 18, "to": 20 },
-    { "from": 21, "to": 22, "emph": [21, 22] },
-    { "from": 23, "to": 24 },
-    { "from": 25, "to": 27, "emph": [27] },
-    { "from": 28, "to": 30 },
-    { "from": 31, "to": 32, "emph": [32], "big": true },
-    { "from": 33, "to": 35, "emph": [33] },
-    { "from": 41, "to": 43 },
-    { "from": 44, "to": 46 },
-    { "from": 47, "to": 50, "emph": [50] },
-    { "from": 51, "to": 53 },
-    { "from": 54, "to": 56 },
-    { "from": 58, "to": 61, "emph": [61] },
-    { "from": 69, "to": 70 },
-    { "from": 71, "to": 75 },
-    { "from": 76, "to": 77, "emph": [77] },
-    { "from": 78, "to": 81, "emph": [81] },
-    { "from": 82, "to": 86, "emph": [86] },
-    { "from": 87, "to": 90 },
-    { "from": 98, "to": 99 },
-    { "from": 100, "to": 100 },
-    { "from": 101, "to": 102 },
-    { "from": 103, "to": 105 },
-    { "from": 106, "to": 108, "emph": [108] },
-    { "from": 109, "to": 111, "emph": [111] },
-    { "from": 112, "to": 113 },
-    { "from": 114, "to": 117 },
-    { "from": 118, "to": 121, "emph": [118] },
-    { "from": 122, "to": 123 },
-    { "from": 124, "to": 125, "emph": [124, 125], "big": true },
-    { "from": 127, "to": 130, "emph": [128, 130] },
-    { "from": 131, "to": 134, "emph": [133] }
+    {
+      "from": 0,
+      "to": 1
+    },
+    {
+      "from": 2,
+      "to": 4
+    },
+    {
+      "from": 5,
+      "to": 7,
+      "emph": [
+        7
+      ]
+    },
+    {
+      "from": 8,
+      "to": 10
+    },
+    {
+      "from": 11,
+      "to": 13,
+      "emph": [
+        13
+      ]
+    },
+    {
+      "from": 14,
+      "to": 15
+    },
+    {
+      "from": 16,
+      "to": 17,
+      "emph": [
+        17
+      ]
+    },
+    {
+      "from": 18,
+      "to": 20
+    },
+    {
+      "from": 21,
+      "to": 22,
+      "emph": [
+        21,
+        22
+      ]
+    },
+    {
+      "from": 23,
+      "to": 24
+    },
+    {
+      "from": 25,
+      "to": 27,
+      "emph": [
+        27
+      ]
+    },
+    {
+      "from": 28,
+      "to": 30
+    },
+    {
+      "from": 31,
+      "to": 32,
+      "emph": [
+        32
+      ],
+      "big": true
+    },
+    {
+      "from": 33,
+      "to": 35,
+      "emph": [
+        33
+      ]
+    },
+    {
+      "from": 41,
+      "to": 43
+    },
+    {
+      "from": 44,
+      "to": 46
+    },
+    {
+      "from": 47,
+      "to": 50,
+      "emph": [
+        50
+      ]
+    },
+    {
+      "from": 51,
+      "to": 53
+    },
+    {
+      "from": 54,
+      "to": 56
+    },
+    {
+      "from": 58,
+      "to": 61,
+      "emph": [
+        61
+      ]
+    },
+    {
+      "from": 69,
+      "to": 70
+    },
+    {
+      "from": 71,
+      "to": 75
+    },
+    {
+      "from": 76,
+      "to": 77,
+      "emph": [
+        77
+      ]
+    },
+    {
+      "from": 78,
+      "to": 81,
+      "emph": [
+        81
+      ]
+    },
+    {
+      "from": 82,
+      "to": 86,
+      "emph": [
+        86
+      ]
+    },
+    {
+      "from": 87,
+      "to": 90
+    },
+    {
+      "from": 98,
+      "to": 99
+    },
+    {
+      "from": 100,
+      "to": 100
+    },
+    {
+      "from": 101,
+      "to": 102
+    },
+    {
+      "from": 103,
+      "to": 105
+    },
+    {
+      "from": 106,
+      "to": 108,
+      "emph": [
+        108
+      ]
+    },
+    {
+      "from": 109,
+      "to": 111,
+      "emph": [
+        111
+      ]
+    },
+    {
+      "from": 112,
+      "to": 113
+    },
+    {
+      "from": 114,
+      "to": 117
+    },
+    {
+      "from": 118,
+      "to": 121,
+      "emph": [
+        118
+      ]
+    },
+    {
+      "from": 122,
+      "to": 123
+    },
+    {
+      "from": 124,
+      "to": 125,
+      "emph": [
+        124,
+        125
+      ],
+      "big": true
+    },
+    {
+      "from": 127,
+      "to": 130,
+      "emph": [
+        128,
+        130
+      ]
+    },
+    {
+      "from": 131,
+      "to": 134,
+      "emph": [
+        133
+      ]
+    }
   ],
+  "titles": {
+    "title1": [
+      38,
+      40
+    ],
+    "title2": [
+      64,
+      68
+    ],
+    "title3": [
+      93,
+      97
+    ]
+  },
+  "marks": {
+    "counterHit": 13,
+    "missingHit": 17,
+    "buzz1": 20,
+    "buzz2": 21,
+    "buzz3": 22,
+    "pen1": 25,
+    "pen2": 29,
+    "owedShow": 28,
+    "owedCircle": 29,
+    "fixHit": 32,
+    "card1": 33,
+    "card2": 34,
+    "card3": 35,
+    "tapsFrom": 41,
+    "tapsTo": 43,
+    "printFrom": 44,
+    "printTo": 46,
+    "timerFrom": 47,
+    "timerDone": 50,
+    "scan1": 52,
+    "scan2": 53,
+    "scan3": 56,
+    "boardGlow": 61,
+    "tapClick": 70,
+    "chatIn": 77,
+    "chatHlFrom": 78,
+    "chatHlTo": 81,
+    "app1": 84,
+    "app2": 86,
+    "app3": 89,
+    "bell1": 98,
+    "bell2": 99,
+    "bell3": 100,
+    "countFrom": 109,
+    "countTo": 111,
+    "dashOut": 112,
+    "cashStamp": 117,
+    "vatGlow": 118,
+    "vatMove": 119,
+    "vatClick": 121,
+    "systemMerge": 124,
+    "langAr": 128,
+    "langEn": 130,
+    "curFrom": 131,
+    "curTo": 134,
+    "ctaHead": 135,
+    "ctaPill": 138
+  },
   "scenes": [
-    { "id": "machines", "at": 0 },
-    { "id": "counter", "at": 8 },
-    { "id": "missing", "at": 14 },
-    { "id": "calls", "at": 18 },
-    { "id": "notebook", "at": 23 },
-    { "id": "fix", "at": 31 },
-    { "id": "title1", "at": 36 },
-    { "id": "pos", "at": 41 },
-    { "id": "tags", "at": 44 },
-    { "id": "timer", "at": 47 },
-    { "id": "scan", "at": 51 },
-    { "id": "board", "at": 58 },
-    { "id": "title2", "at": 62 },
-    { "id": "tap", "at": 69 },
-    { "id": "chat", "at": 76 },
-    { "id": "app", "at": 82 },
-    { "id": "title3", "at": 91 },
-    { "id": "wallet", "at": 98 },
-    { "id": "packages", "at": 100 },
-    { "id": "statement", "at": 101 },
-    { "id": "owner", "at": 106 },
-    { "id": "dashboard", "at": 109 },
-    { "id": "cash", "at": 114 },
-    { "id": "vat", "at": 118 },
-    { "id": "system", "at": 122 },
-    { "id": "logo", "at": 126 },
-    { "id": "langs", "at": 127 },
-    { "id": "currency", "at": 131 },
-    { "id": "cta", "at": 135 }
+    {
+      "id": "machines",
+      "at": 0
+    },
+    {
+      "id": "counter",
+      "at": 8
+    },
+    {
+      "id": "missing",
+      "at": 14
+    },
+    {
+      "id": "calls",
+      "at": 18
+    },
+    {
+      "id": "notebook",
+      "at": 23
+    },
+    {
+      "id": "fix",
+      "at": 31
+    },
+    {
+      "id": "title1",
+      "at": 36
+    },
+    {
+      "id": "pos",
+      "at": 41
+    },
+    {
+      "id": "tags",
+      "at": 44
+    },
+    {
+      "id": "timer",
+      "at": 47
+    },
+    {
+      "id": "scan",
+      "at": 51
+    },
+    {
+      "id": "board",
+      "at": 58
+    },
+    {
+      "id": "title2",
+      "at": 62
+    },
+    {
+      "id": "tap",
+      "at": 69
+    },
+    {
+      "id": "chat",
+      "at": 76
+    },
+    {
+      "id": "app",
+      "at": 82
+    },
+    {
+      "id": "title3",
+      "at": 91
+    },
+    {
+      "id": "wallet",
+      "at": 98
+    },
+    {
+      "id": "packages",
+      "at": 100
+    },
+    {
+      "id": "statement",
+      "at": 101
+    },
+    {
+      "id": "owner",
+      "at": 106
+    },
+    {
+      "id": "dashboard",
+      "at": 109
+    },
+    {
+      "id": "cash",
+      "at": 114
+    },
+    {
+      "id": "vat",
+      "at": 118
+    },
+    {
+      "id": "system",
+      "at": 122
+    },
+    {
+      "id": "logo",
+      "at": 126
+    },
+    {
+      "id": "langs",
+      "at": 127
+    },
+    {
+      "id": "currency",
+      "at": 131
+    },
+    {
+      "id": "cta",
+      "at": 135
+    }
   ]
 }

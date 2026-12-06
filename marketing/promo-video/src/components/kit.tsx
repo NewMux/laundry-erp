@@ -57,8 +57,11 @@ export const NavyBg: React.FC<{ glow?: number; grid?: boolean }> = ({ glow = 1, 
   );
 };
 
+/** Mirror a rect left↔right in an image `w` wide: the same framing on a right-to-left screen. */
+export const mirrorRect = (r: Rect, w = 2880): Rect => ({ ...r, x: w - r.x - r.w });
+
 /**
- * A window onto a screenshot: shows `rect` (image px) of the image, animated from → to over p∈[0,1],
+ * A window onto a screenshot (`src` is a resolved URL): shows `rect` (image px) of the image, animated from → to over p∈[0,1],
  * filling a w×h box. With `chrome`, a slim browser bar sits on top.
  */
 export const Panel: React.FC<{
@@ -98,7 +101,7 @@ export const Panel: React.FC<{
     >
       {chrome ? <BrowserBar h={bar} /> : null}
       <div style={{ position: 'absolute', left: 0, top: bar, width: w, height: ch, overflow: 'hidden' }}>
-        <Img src={staticFile(src)} style={{ position: 'absolute', width: img.w * s, height: img.h * s, left: -r.x * s, top: -y0 * s }} />
+        <Img src={src} style={{ position: 'absolute', width: img.w * s, height: img.h * s, left: -r.x * s, top: -y0 * s }} />
         {children ? <Overlay s={s} x0={r.x} y0={y0}>{children}</Overlay> : null}
       </div>
     </div>
@@ -168,7 +171,7 @@ export const Phone: React.FC<{ src: string; h: number; style?: React.CSSProperti
       }}
     >
       <div style={{ position: 'relative', width: '100%', height: '100%', borderRadius: w * 0.125, overflow: 'hidden', background: '#000', ...screenStyle }}>
-        {src ? <Img src={staticFile(src)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} /> : null}
+        {src ? <Img src={src} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} /> : null}
         {children}
         <div style={{ position: 'absolute', top: h * 0.0075, left: '50%', width: h * 0.014, height: h * 0.014, marginLeft: -h * 0.007, borderRadius: 99, background: '#05070a', boxShadow: '0 0 0 1px rgba(255,255,255,0.08)' }} />
       </div>

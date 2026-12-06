@@ -9,8 +9,8 @@ import { bundle } from '@remotion/bundler';
 import { openBrowser, renderStill, selectComposition } from '@remotion/renderer';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const timeline = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'timeline.json'), 'utf8'));
 const ids = process.argv[2] ? [process.argv[2]] : ['PromoVertical', 'PromoWide'];
+const timeline = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', ids[0].endsWith('Ar') ? 'timeline-ar.json' : 'timeline.json'), 'utf8'));
 const frames = process.argv[3]
   ? process.argv[3].split(',').map((x) => ({ id: `f${x}`, frame: Number(x) }))
   : timeline.scenes.map((s) => ({ id: s.id, frame: Math.round(((s.start + s.end) / 2) * timeline.fps) }));
@@ -24,7 +24,7 @@ const puppeteerInstance = await openBrowser('chrome', { browserExecutable });
 for (const id of ids) {
   const composition = await selectComposition({ serveUrl, id, puppeteerInstance, browserExecutable });
   for (const f of frames) {
-    const output = path.join(out, `${id === 'PromoWide' ? 'w' : 'v'}-${String(f.frame).padStart(4, '0')}-${f.id}.jpg`);
+    const output = path.join(out, `${id.startsWith('PromoWide') ? 'w' : 'v'}${id.endsWith('Ar') ? 'a' : ''}-${String(f.frame).padStart(4, '0')}-${f.id}.jpg`);
     await renderStill({ serveUrl, composition, frame: f.frame, output, imageFormat: 'jpeg', jpegQuality: 80, scale: 0.5, puppeteerInstance, browserExecutable });
     console.log(output);
   }

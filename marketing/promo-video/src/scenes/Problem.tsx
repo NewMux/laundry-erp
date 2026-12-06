@@ -1,6 +1,7 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, random, spring, useVideoConfig } from 'remotion';
-import { BACK, C, CLAMP, HAND, IN_OUT, OUT, SANS, tween, useLayout } from '../theme';
+import { STR } from '../i18n';
+import { BACK, C, CLAMP, HAND, HAND_AR, IN_OUT, OUT, SANS, tween, useLayout } from '../theme';
 import { useScene } from '../timeline';
 
 const BW: React.CSSProperties = { filter: 'grayscale(1) contrast(1.18) brightness(0.92)' };
@@ -114,28 +115,16 @@ export const Machines: React.FC = () => {
 };
 
 // ── 2. "They lose it… at the counter." ─────────────────────────────────────────
-const TICKETS = [
-  ['4471', ['3 thobe', '2 ghutra', 'Tue 5pm'], '2.700'],
-  ['4472', ['1 suit DC', '4 shirt'], '4.400'],
-  ['4466', ['abaya x2', 'sheila'], '3.050'],
-  ['4473', ['bedsheet 6', 'towels 10'], '6.100'],
-  ['4459', ['5 thobe', 'URGENT'], '2.000'],
-  ['4474', ['blanket', 'call wife'], '2.500'],
-  ['4468', ['3 shirt', '2 trousers'], '1.600'],
-  ['4475', ['curtain ??', '3.5 m'], '—'],
-  ['4462', ['kids 6', 'paid?'], '1.500'],
-  ['4476', ['7 thobe'], '2.800'],
-  ['4470', ['dress DC', 'stain!'], '1.500'],
-  ['4477', ['jeans 3', 'tshirt 4'], '2.200'],
-] as const;
-
 export const Counter: React.FC = () => {
-  const { frame, w, dur } = useScene();
+  const { frame, m, dur, tl, ar } = useScene();
+  const T = STR[tl.lang];
+  const TICKETS = T.tickets;
+  const hand = ar ? HAND_AR : HAND;
   const { width, height, u, portrait } = useLayout();
   const { fps } = useVideoConfig();
   const tw = 300 * u;
   const th = 400 * u;
-  const hit = w(13);
+  const hit = m('counterHit');
   const punch = tween(frame, hit, hit + 10, 1.07, 1);
   return (
     <AbsoluteFill style={{ ...BW, background: '#2b2723' }}>
@@ -172,21 +161,22 @@ export const Counter: React.FC = () => {
                 padding: 22 * u,
                 fontFamily: SANS,
                 color: '#222',
+                direction: ar ? 'rtl' : 'ltr',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 17 * u, letterSpacing: '0.14em', fontWeight: 700 }}>
-                <span>LAUNDRY</span>
-                <span style={{ color: '#B3261E', fontFamily: 'Courier New, monospace', letterSpacing: 0, fontSize: 24 * u }}>No. {no}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: (ar ? 22 : 17) * u, letterSpacing: ar ? 0 : '0.14em', fontWeight: 700 }}>
+                <span>{T.ticketHead}</span>
+                <span style={{ color: '#B3261E', fontFamily: 'Courier New, monospace', letterSpacing: 0, fontSize: 24 * u, direction: 'ltr' }}>{ar ? `${no} ${T.ticketNo}` : `${T.ticketNo} ${no}`}</span>
               </div>
               <div style={{ borderTop: `${2 * u}px dashed #888`, margin: `${12 * u}px 0` }} />
               {lines.map((l) => (
-                <div key={l} style={{ fontFamily: HAND, fontSize: 44 * u, lineHeight: 1.12, color: '#1a237e' }}>
+                <div key={l} style={{ fontFamily: hand, fontSize: (ar ? 40 : 44) * u, lineHeight: ar ? 1.3 : 1.12, color: '#1a237e' }}>
                   {l}
                 </div>
               ))}
               <div style={{ position: 'absolute', left: 22 * u, right: 22 * u, bottom: 22 * u, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderTop: `${2 * u}px solid #999`, paddingTop: 8 * u }}>
-                <span style={{ fontSize: 17 * u, letterSpacing: '0.12em', fontWeight: 600 }}>TOTAL</span>
-                <span style={{ fontFamily: HAND, fontSize: 46 * u, color: '#1a237e' }}>{total}</span>
+                <span style={{ fontSize: (ar ? 20 : 17) * u, letterSpacing: ar ? 0 : '0.12em', fontWeight: 600 }}>{T.ticketTotal}</span>
+                <span style={{ fontFamily: hand, fontSize: (ar ? 40 : 46) * u, color: '#1a237e' }}>{total}</span>
               </div>
             </div>
           );
@@ -211,18 +201,18 @@ const Shirt: React.FC<{ w: number }> = ({ w }) => (
 );
 
 export const Missing: React.FC = () => {
-  const { frame, w } = useScene();
+  const { frame, m } = useScene();
   const { width, height, u, portrait } = useLayout();
   const gap = (portrait ? 400 : 330) * u;
   const railY = height * (portrait ? 0.27 : 0.2);
   const n = 11;
   const empty = 6;
-  const stop = Math.max(8, w(17) - 2);
+  const stop = Math.max(8, m('missingHit') - 2);
   const travel = gap * 7;
   const offset = interpolate(frame, [0, stop], [travel, 0], { ...CLAMP, easing: OUT });
   const sinceStop = Math.max(0, frame - stop);
   const swing = frame >= stop ? 9 * Math.sin(sinceStop / 3.2) * Math.exp(-sinceStop / 18) : -6;
-  const circle = tween(frame, w(17), w(17) + 10, 0, 1, IN_OUT);
+  const circle = tween(frame, m('missingHit'), m('missingHit') + 10, 0, 1, IN_OUT);
   const cx = width / 2;
   return (
     <AbsoluteFill style={{ background: 'linear-gradient(180deg, #3d3d3d 0%, #1c1c1c 100%)' }}>
@@ -285,16 +275,17 @@ export const Missing: React.FC = () => {
           opacity={circle > 0 ? 0.92 : 0}
         />
       </svg>
-      <div style={{ position: 'absolute', left: cx + 140 * u, top: railY + 300 * u, fontFamily: HAND, fontSize: 150 * u, color: C.red, opacity: tween(frame, w(17) + 6, w(17) + 10, 0, 1), rotate: '12deg' }}>?</div>
+      <div style={{ position: 'absolute', left: cx + 140 * u, top: railY + 300 * u, fontFamily: HAND, fontSize: 150 * u, color: C.red, opacity: tween(frame, m('missingHit') + 6, m('missingHit') + 10, 0, 1), rotate: '12deg' }}>?</div>
     </AbsoluteFill>
   );
 };
 
 // ── 4. "A customer calls three times." ─────────────────────────────────────────
 export const Calls: React.FC = () => {
-  const { frame, w } = useScene();
+  const { frame, m, tl } = useScene();
+  const T = STR[tl.lang];
   const { width, height, u, portrait } = useLayout();
-  const buzzes = [w(20), w(21), w(22)];
+  const buzzes = [m('buzz1'), m('buzz2'), m('buzz3')];
   const count = buzzes.filter((b) => frame >= b).length;
   let jitter = 0;
   for (const b of buzzes) if (frame >= b && frame < b + 12) jitter = Math.sin((frame - b) * 2.6) * 9 * u * (1 - (frame - b) / 12);
@@ -339,10 +330,12 @@ export const Calls: React.FC = () => {
           }}
         >
           <div style={{ width: '100%', height: '100%', borderRadius: pw * 0.125, overflow: 'hidden', background: 'linear-gradient(180deg,#4a4a4a 0%,#1d1d1d 60%,#111 100%)', position: 'relative', fontFamily: SANS, color: '#fff', textAlign: 'center' }}>
-            <div style={{ marginTop: ph * 0.12, fontSize: ph * 0.026, opacity: 0.7 }}>incoming call</div>
-            <div style={{ margin: `${ph * 0.03}px auto`, width: ph * 0.14, height: ph * 0.14, borderRadius: 999, background: '#8d8d8d', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: ph * 0.07, fontWeight: 600 }}>M</div>
-            <div style={{ fontSize: ph * 0.05, fontWeight: 600 }}>Mohamed A.</div>
-            <div style={{ fontSize: ph * 0.026, opacity: 0.7, marginTop: ph * 0.01, direction: 'ltr' }}>mobile · +973 3900 1234</div>
+            <div style={{ marginTop: ph * 0.12, fontSize: ph * 0.026, opacity: 0.7 }}>{T.callIncoming}</div>
+            <div style={{ margin: `${ph * 0.03}px auto`, width: ph * 0.14, height: ph * 0.14, borderRadius: 999, background: '#8d8d8d', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: ph * 0.07, fontWeight: 600 }}>{T.callInitial}</div>
+            <div style={{ fontSize: ph * 0.05, fontWeight: 600 }}>{T.callName}</div>
+            <div style={{ fontSize: ph * 0.026, opacity: 0.7, marginTop: ph * 0.01 }}>
+              {T.callMobile} · <span style={{ direction: 'ltr', unicodeBidi: 'isolate' }}>+973 3900 1234</span>
+            </div>
             <div style={{ position: 'absolute', bottom: ph * 0.1, left: 0, right: 0, display: 'flex', justifyContent: 'space-around' }}>
               {['#d84a4a', '#3bb55e'].map((c, k) => (
                 <div key={c} style={{ width: ph * 0.1, height: ph * 0.1, borderRadius: 999, background: c, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -384,24 +377,19 @@ export const Calls: React.FC = () => {
 };
 
 // ── 5. "A notebook full of debts… that nobody collects." ──────────────────────
-const DEBTS = [
-  ['Abu Ahmed', '12.500', false],
-  ['Villa 22', '8.750', false],
-  ['Sara (Saar)', '6.000', true],
-  ['Hotel — May', '46.000', false],
-  ['Ali — Thursday!!', '3.250', false],
-  ['Mariam', '9.500', false],
-  ['?? blue abaya', '4.000', false],
-] as const;
-
 export const Notebook: React.FC = () => {
-  const { frame, w, dur } = useScene();
+  const { frame, m, dur, tl, ar } = useScene();
+  const T = STR[tl.lang];
+  const DEBTS = T.debts;
+  const hand = ar ? HAND_AR : HAND;
   const { width, height, u, portrait } = useLayout();
   const line = 74 * u;
-  const left = (portrait ? 150 : 520) * u;
-  const right = width - (portrait ? 110 : 520) * u;
+  // In Arabic the page runs right to left: margin, holes and amounts mirror.
+  const left = ar ? (portrait ? 110 : 520) * u : (portrait ? 150 : 520) * u;
+  const right = ar ? width - (portrait ? 150 : 520) * u : width - (portrait ? 110 : 520) * u;
+  const ovalX = ar ? left + 230 * u : right - 230 * u;
   const top0 = height * (portrait ? 0.24 : 0.14);
-  const circle = tween(frame, w(29), w(29) + 12, 0, 1, IN_OUT);
+  const circle = tween(frame, m('owedCircle'), m('owedCircle') + 12, 0, 1, IN_OUT);
   const cam = interpolate(frame, [0, dur], [1.16, 1.0], CLAMP);
   const totalY = top0 + (DEBTS.length + 1.2) * line;
   return (
@@ -415,9 +403,9 @@ export const Notebook: React.FC = () => {
               backgroundPosition: `0 ${top0 % line + line * 0.25}px`,
             }}
           />
-          <div style={{ position: 'absolute', top: 0, bottom: 0, left: left - 30 * u, width: 3 * u, background: 'rgba(210,60,60,0.6)' }} />
+          <div style={{ position: 'absolute', top: 0, bottom: 0, left: ar ? right + 30 * u : left - 30 * u, width: 3 * u, background: 'rgba(210,60,60,0.6)' }} />
           {Array.from({ length: 9 }, (_, k) => (
-            <div key={k} style={{ position: 'absolute', left: 34 * u, top: height * 0.06 + k * height * 0.11, width: 34 * u, height: 34 * u, borderRadius: 99, background: '#1a1a1a' }} />
+            <div key={k} style={{ position: 'absolute', left: ar ? width - 68 * u : 34 * u, top: height * 0.06 + k * height * 0.11, width: 34 * u, height: 34 * u, borderRadius: 99, background: '#1a1a1a' }} />
           ))}
           {DEBTS.map(([who, amt, paid], k) => {
             const at = 3 + k * 7;
@@ -434,10 +422,11 @@ export const Notebook: React.FC = () => {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'flex-end',
-                  fontFamily: HAND,
-                  fontSize: 60 * u,
+                  fontFamily: hand,
+                  fontSize: (ar ? 52 : 60) * u,
                   color: '#1b2a6b',
-                  clipPath: `inset(0 ${(1 - p) * 100}% 0 0)`,
+                  direction: ar ? 'rtl' : 'ltr',
+                  clipPath: ar ? `inset(0 0 0 ${(1 - p) * 100}%)` : `inset(0 ${(1 - p) * 100}% 0 0)`,
                 }}
               >
                 <span style={{ textDecoration: paid ? 'line-through' : 'none', textDecorationThickness: 4 * u }}>{who}</span>
@@ -454,18 +443,19 @@ export const Notebook: React.FC = () => {
             top: totalY - line * 0.78,
             display: 'flex',
             justifyContent: 'flex-end',
-            fontFamily: HAND,
-            fontSize: 78 * u,
+            direction: ar ? 'rtl' : 'ltr',
+            fontFamily: hand,
+            fontSize: (ar ? 64 : 78) * u,
             fontWeight: 700,
             color: C.red,
-            opacity: tween(frame, w(28) - 4, w(28) + 2, 0, 1),
+            opacity: tween(frame, m('owedShow') - 4, m('owedShow') + 2, 0, 1),
           }}
         >
-          owed: 90.000 BD ?
+          {T.owed}
         </div>
         <svg width={width} height={height} style={{ position: 'absolute', inset: 0 }}>
           <ellipse
-            cx={right - 230 * u}
+            cx={ovalX}
             cy={totalY - line * 0.3}
             rx={300 * u}
             ry={70 * u}
@@ -475,7 +465,7 @@ export const Notebook: React.FC = () => {
             pathLength={1}
             strokeDasharray="1.1 1.2"
             strokeDashoffset={1.1 * (1 - circle)}
-            transform={`rotate(-3 ${right - 230 * u} ${totalY})`}
+            transform={`rotate(-3 ${ovalX} ${totalY})`}
             opacity={circle > 0 ? 0.9 : 0}
           />
         </svg>

@@ -8,6 +8,8 @@
     "studio": "remotion studio --no-open",
     "render:vertical": "remotion render PromoVertical out/ghassla-promo-vertical.mp4",
     "render:wide": "remotion render PromoWide out/ghassla-promo-wide.mp4",
+    "render:vertical:ar": "remotion render PromoVerticalAr out/ghassla-promo-vertical-ar.mp4",
+    "render:wide:ar": "remotion render PromoWideAr out/ghassla-promo-wide-ar.mp4",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

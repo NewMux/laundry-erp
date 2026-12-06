@@ -1,7 +1,8 @@
 import React from 'react';
 import { AbsoluteFill, useCurrentFrame } from 'remotion';
-import { C, SANS, SERIF, tween, useLayout } from '../theme';
-import { CAPTIONS, FPS, SCENES, WORDS, sec } from '../timeline';
+import { plain } from '../i18n';
+import { C, DISPLAY_AR, SANS, SERIF, tween, useLayout } from '../theme';
+import { FPS, type Scene, sec, useTimeline } from '../timeline';
 
 /** Where captions sit in each scene: y as a fraction of the frame height (portrait / landscape). */
 const PLACE: Record<string, { p: number; l: number; hide?: boolean; scrim?: number }> = {
@@ -23,17 +24,21 @@ const PLACE: Record<string, { p: number; l: number; hide?: boolean; scrim?: numb
 };
 const DEFAULT = { p: 0.84, l: 0.87, scrim: 0.7 };
 
-function sceneAt(t: number) {
-  let id = SCENES[0].id;
-  for (const s of SCENES) if (t >= s.start - 1e-6) id = s.id;
+function sceneAt(scenes: Scene[], t: number) {
+  let id = scenes[0].id;
+  for (const s of scenes) if (t >= s.start - 1e-6) id = s.id;
   return id;
 }
 
 export const Captions: React.FC = () => {
   const frame = useCurrentFrame();
   const { u, portrait, height, width } = useLayout();
+  const tl = useTimeline();
+  const ar = tl.lang === 'ar';
+  const CAPTIONS = tl.captions;
+  const WORDS = tl.words;
   const t = frame / FPS;
-  const id = sceneAt(t);
+  const id = sceneAt(tl.scenes, t);
   const place = { ...DEFAULT, ...(PLACE[id] ?? {}) };
   if (place.hide) return null;
 
@@ -47,7 +52,7 @@ export const Captions: React.FC = () => {
   }
   if (!page) return null;
 
-  const base = (portrait ? 70 : 62) * u * (page.big ? 1.75 : 1);
+  const base = (portrait ? 70 : 62) * u * (page.big ? 1.75 : 1) * (ar ? 1.08 : 1);
   const y = height * (portrait ? place.p : place.l);
   const items: React.ReactNode[] = [];
   for (let i = page.from; i <= page.to; i++) {
@@ -66,19 +71,19 @@ export const Captions: React.FC = () => {
           opacity: p,
           translate: `0px ${(1 - p) * 0.22 * base}px`,
           filter: p < 1 ? `blur(${(1 - p) * 6 * u}px)` : undefined,
-          fontFamily: emph ? SERIF : SANS,
-          fontStyle: emph ? 'italic' : 'normal',
-          fontWeight: emph ? 400 : 600,
-          fontSize: emph ? base * 1.34 : base,
-          letterSpacing: emph ? '0em' : '-0.02em',
-          lineHeight: 1.08,
+          fontFamily: emph ? (ar ? DISPLAY_AR : SERIF) : SANS,
+          fontStyle: emph && !ar ? 'italic' : 'normal',
+          fontWeight: emph ? (ar ? 700 : 400) : 600,
+          fontSize: emph ? base * (ar ? 1.16 : 1.34) : base,
+          letterSpacing: emph || ar ? '0em' : '-0.02em',
+          lineHeight: ar ? 1.35 : 1.08,
           color: C.white,
           textShadow: emph
             ? `0 0 ${26 * u}px rgba(62,200,240,0.35), 0 ${3 * u}px ${18 * u}px rgba(0,0,0,0.6)`
             : `0 ${3 * u}px ${18 * u}px rgba(0,0,0,0.65), 0 0 ${2 * u}px rgba(0,0,0,0.5)`,
         }}
       >
-        {w.text.replace('…', '…')}
+        {ar ? plain(w.text) : w.text}
       </span>,
     );
   }
@@ -104,6 +109,7 @@ export const Captions: React.FC = () => {
           top: y,
           translate: '0 -50%',
           textAlign: 'center',
+          direction: ar ? 'rtl' : 'ltr',
           display: 'flex',
           flexWrap: 'wrap',
           justifyContent: 'center',

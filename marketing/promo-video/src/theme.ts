@@ -18,6 +18,9 @@ export const C = {
 export const SANS = 'ReadexLatin, ReadexArabic, system-ui, sans-serif';
 export const SERIF = '"Instrument Serif", Georgia, serif';
 export const HAND = 'Caveat, cursive';
+/** Arabic: a classical Naskh for the emphasised words (the English cut's serif italic) and Ruqaa for handwriting. */
+export const DISPLAY_AR = 'AmiriAr, ReadexArabic, serif';
+export const HAND_AR = 'ArefRuqaa, Caveat, cursive';
 
 const font = (family: string, file: string, weight: string, style = 'normal') =>
   loadFont({ family, url: staticFile(`fonts/${file}`), weight, style, display: 'block' });
@@ -29,6 +32,8 @@ for (const w of ['400', '500', '600', '700']) {
 font('Instrument Serif', 'InstrumentSerif-italic.woff2', '400', 'italic');
 font('Instrument Serif', 'InstrumentSerif-normal.woff2', '400', 'normal');
 font('Caveat', 'Caveat-variable.woff2', '400 700');
+font('AmiriAr', 'Amiri-arabic-700.woff2', '700');
+font('ArefRuqaa', 'ArefRuqaa-arabic-700.woff2', '700');
 
 export const CLAMP = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 export const OUT = Easing.bezier(0.16, 1, 0.3, 1);
