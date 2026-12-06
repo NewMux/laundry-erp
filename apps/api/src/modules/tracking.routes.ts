@@ -86,9 +86,9 @@ export default async function trackingRoutes(app: FastifyInstance) {
       return { action: 'lookup', pieceNo: null, order: redactOrder(req, o!) };
     }
     const parsed = parseScan(body.code);
-    if (!parsed) throw new AppError(400, 'BAD_CODE', `Unrecognised code "${body.code}"`);
+    if (!parsed) throw new AppError(400, 'BAD_CODE', `Unrecognised code "${body.code}"`, undefined, { key: 'BAD_CODE', params: { code: body.code } });
     const found = await db.order.findFirst({ where: { orderNo: parsed.orderNo }, select: { id: true } });
-    if (!found) throw notFound(`Order #${parsed.orderNo}`);
+    if (!found) throw new AppError(404, 'NOT_FOUND', `Order #${parsed.orderNo} not found`, undefined, { key: 'ORDER_NO_NOT_FOUND', params: { no: parsed.orderNo } });
     if (body.mode === 'lookup') {
       const o = await loadOrderDetail(db, found.id);
       return { action: 'lookup', pieceNo: parsed.pieceNo, order: redactOrder(req, o!) };

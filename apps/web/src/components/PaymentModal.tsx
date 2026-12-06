@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Banknote, BookUser, Clock, CreditCard, Landmark, Smartphone, Trash2, Wallet } from 'lucide-react';
 import clsx from 'clsx';
 import { fromFils, toFils } from '@laundry/shared';
-import { money, parseMoney } from '../lib/format';
+import { money, parseMoney, withCurrency } from '../lib/format';
 import { Button, MoneyInput, Modal } from './ui';
 
 export type PayMethod = 'CASH' | 'CARD' | 'BENEFIT_PAY' | 'WALLET' | 'BANK_TRANSFER';
@@ -118,9 +118,9 @@ export function PaymentModal({
       <div className="mb-4 flex items-end justify-between gap-4 rounded-xl bg-slate-900 px-5 py-4 text-white">
         <div>
           <div className="text-xs uppercase tracking-wide text-slate-300">{t('payment.due')}</div>
-          <div className="text-3xl font-bold tabular-nums">BHD {money(due)}</div>
+          <div className="text-3xl font-bold tabular-nums">{withCurrency(due)}</div>
         </div>
-        <div className="text-right">
+        <div className="text-end">
           <div className="text-xs uppercase tracking-wide text-slate-300">{t('payment.remaining')}</div>
           <div className={clsx('text-xl font-semibold tabular-nums', remaining > 0 ? 'text-amber-300' : 'text-emerald-300')}>{money(remaining)}</div>
         </div>
@@ -181,7 +181,7 @@ export function PaymentModal({
           <div className="mb-2 flex items-center justify-between">
             <span className="text-sm font-medium">{t('payment.tendered')}</span>
             <span className={clsx('text-sm font-semibold', change < 0 ? 'text-rose-600' : 'text-emerald-700')}>
-              {t('payment.change')}: BHD {money(Math.max(0, change))}
+              {t('payment.change')}: {withCurrency(Math.max(0, change))}
             </span>
           </div>
           <MoneyInput value={tendered} onChange={setTendered} placeholder={cashLine.amount} />

@@ -1,16 +1,62 @@
 import type { PrismaClient } from '@prisma/client';
 import { DEFAULT_ROLE_PERMISSIONS, DEFAULT_WORKING_HOURS, addDays, bhDate, parseSettings, type RoleKey } from '@laundry/shared';
-import { hashPassword } from '../lib/crypto';
+import { adminPasswordProblem } from '../config';
+import { hashPassword, verifyPassword } from '../lib/crypto';
 import type { Ctx } from '../lib/service-context';
 import { tenantDb } from '../lib/tenant-db';
 import { advanceOrder, createOrder, deliverOrder } from '../modules/orders.service';
 import { applyWalletDelta } from '../modules/wallet.service';
 import { createTenant } from './tenant-setup';
 
+/** The demo shop's well-known password (README, e2e tests). Public, so never used in production. */
 export const DEMO_PASSWORD = 'demo1234';
 
+/**
+ * The password for the demo shop's users. Outside production: DEMO_PASSWORD from the environment, or the
+ * well-known default. This repository is public, so a production database never gets the default: there
+ * the environment must set a strong DEMO_PASSWORD (the super admin rules), or no demo shop is created.
+ */
+export function demoPassword(env: Record<string, string | undefined>, production: boolean): { password: string } | { problem: string } {
+  const own = env.DEMO_PASSWORD?.trim() || undefined;
+  if (!production) return { password: own ?? DEMO_PASSWORD };
+  if (!own) return { problem: 'DEMO_PASSWORD is not set, and the default demo password is public' };
+  if (own === DEMO_PASSWORD) return { problem: 'DEMO_PASSWORD is the public default' };
+  const weak = adminPasswordProblem(own);
+  return weak ? { problem: `DEMO_PASSWORD ${weak}` } : { password: own };
+}
+
+/** Whether an active user of the demo shop still signs in with the public default password. */
+export async function demoShopUsesPublicPassword(prisma: PrismaClient, slug = 'demo'): Promise<boolean> {
+  const users = await prisma.user.findMany({ where: { tenant: { slug }, isActive: true }, select: { passwordHash: true } });
+  for (const u of users) if (await verifyPassword(DEMO_PASSWORD, u.passwordHash)) return true;
+  return false;
+}
+
+export const DEMO_PUBLIC_PASSWORD_WARNING =
+  `WARNING: the "demo" shop still accepts the public demo password ("${DEMO_PASSWORD}", printed in the README of a public repository). ` +
+  'Anyone can sign in to it. Change its users\' passwords (Settings → Users, or the super admin\'s reset link), or deactivate them.';
+
+/**
+ * Create the demo shop unless it exists, with the password `demoPassword` allows (see there). Returns a
+ * line for the build or seed log. Never throws over the password: a deployment with SEED_DEMO=true left
+ * on must not fail because of it, so in production without a strong DEMO_PASSWORD it skips and says why.
+ */
+export async function ensureDemoShop(
+  prisma: PrismaClient,
+  env: Record<string, string | undefined>,
+  production: boolean,
+  slug = 'demo',
+): Promise<string> {
+  if (await prisma.tenant.findUnique({ where: { slug } })) return 'Demo shop already exists.';
+  const choice = demoPassword(env, production);
+  if ('problem' in choice) return `WARNING: demo shop not created: ${choice.problem}. Set a strong DEMO_PASSWORD to create it.`;
+  await seedDemo(prisma, slug, choice.password);
+  const password = choice.password === DEMO_PASSWORD ? `password "${DEMO_PASSWORD}"` : 'the password in DEMO_PASSWORD';
+  return `Demo shop created. Shop code "${slug}"; users owner / manager / cashier / worker, ${password}, PINs 1111 / 2222 / 3333 / 4444.`;
+}
+
 /** Create the "demo" shop with users for every role and some realistic data. */
-export async function seedDemo(prisma: PrismaClient, slug = 'demo') {
+export async function seedDemo(prisma: PrismaClient, slug = 'demo', password = DEMO_PASSWORD) {
   if (await prisma.tenant.findUnique({ where: { slug } })) return null;
   const { tenant, roles } = await createTenant(prisma, {
     slug,
@@ -23,7 +69,7 @@ export async function seedDemo(prisma: PrismaClient, slug = 'demo') {
     template: 'standard',
     planCode: 'business',
     trialDays: 30,
-    owner: { name: 'Jassim (Owner)', username: 'owner', email: `owner@${slug}.laundry.test`, password: DEMO_PASSWORD, pin: '1111' },
+    owner: { name: 'Jassim (Owner)', username: 'owner', email: `owner@${slug}.laundry.test`, password, pin: '1111' },
   });
   const db = tenantDb(prisma, tenant.id);
   const staff: { key: RoleKey; name: string; username: string; pin: string; position: string }[] = [
@@ -55,7 +101,7 @@ export async function seedDemo(prisma: PrismaClient, slug = 'demo') {
         tenantId: tenant.id,
         name: s.name,
         username: s.username,
-        passwordHash: await hashPassword(DEMO_PASSWORD),
+        passwordHash: await hashPassword(password),
         pinHash: await hashPassword(s.pin),
         roleId: roles[s.key],
         employeeId: emp.id,

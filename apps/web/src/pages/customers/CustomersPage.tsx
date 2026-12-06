@@ -79,8 +79,8 @@ export default function CustomersPage() {
       />
       <div className="mb-3 flex flex-col gap-2 md:flex-row md:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <Input className="pl-9" placeholder={t('customers.searchPlaceholder')} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <Input className="ps-9" placeholder={t('customers.searchPlaceholder')} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
         </div>
         <Tabs value={filter} onChange={(f) => { setFilter(f); setPage(1); }} tabs={(['all', 'balance', 'credit', 'outstanding'] as Filter[]).map((f) => ({ value: f, label: t(`customers.filters.${f}`) }))} />
       </div>

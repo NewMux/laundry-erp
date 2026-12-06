@@ -6,7 +6,7 @@ import { Lock, LockOpen } from 'lucide-react';
 import { fromFils, toFils } from '@laundry/shared';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { date, dateTime, money, parseMoney } from '../../lib/format';
+import { date, dateTime, money, parseMoney, withCurrency } from '../../lib/format';
 import { Badge, Button, Card, ConfirmModal, Field, Input, Loading, Modal, MoneyInput, PageHeader, Textarea } from '../../components/ui';
 import { useToast } from '../../components/toast';
 
@@ -106,7 +106,7 @@ export default function CashPage() {
             {line(t('finance.cashExpenses'), s.cashExpenses, '− ')}
             <div className="flex justify-between py-2 text-lg font-bold">
               <span>{t('finance.expectedCash')}</span>
-              <span className="tabular-nums">BHD {money(s.expectedCash)}</span>
+              <span className="tabular-nums">{withCurrency(s.expectedCash)}</span>
             </div>
           </div>
           {s.otherMethods.length > 0 && (

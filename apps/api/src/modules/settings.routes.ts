@@ -12,6 +12,20 @@ import type { PrismaClient } from '@prisma/client';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+/**
+ * Whether the shop's currency is fixed: once it has orders, payments or expenses, their amounts are
+ * in that currency, and switching would quietly relabel them.
+ */
+async function currencyLocked(prisma: PrismaClient, tenantId: string): Promise<boolean> {
+  const where = { tenantId };
+  const [order, payment, expense] = await Promise.all([
+    prisma.order.findFirst({ where, select: { id: true } }),
+    prisma.payment.findFirst({ where, select: { id: true } }),
+    prisma.expense.findFirst({ where, select: { id: true } }),
+  ]);
+  return !!(order || payment || expense);
+}
+
 /** A unique 6-character code customers type or scan to join the shop in the app (no 0/O, 1/I). */
 export async function assignCustomerCode(prisma: PrismaClient, tenantId: string): Promise<string> {
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -43,6 +57,7 @@ export default async function settingsRoutes(app: FastifyInstance) {
         workingHours: t.workingHours,
       },
       settings: parseSettings(t.settings),
+      currencyLocked: await currencyLocked(app.prisma, a.tenant.id),
       supportAccessUntil: t.supportAccessUntil,
     };
   });
@@ -73,7 +88,13 @@ export default async function settingsRoutes(app: FastifyInstance) {
     const a = requireTenant(req);
     const body = parse(tenantSettingsSchema, req.body);
     const before = parseSettings(a.tenant.settings);
+    if (body.currency !== before.currency && (await currencyLocked(app.prisma, a.tenant.id))) {
+      throw new AppError(409, 'CURRENCY_LOCKED', 'The currency cannot change: the shop already has orders or payments.', undefined, { key: 'CURRENCY_LOCKED' });
+    }
     await app.prisma.tenant.update({ where: { id: a.tenant.id }, data: { settings: body as object } });
+    if (body.currency !== before.currency) {
+      await audit(app.tdb(req), req, 'settings.currency_changed', 'tenant', a.tenant.id, { currency: before.currency }, { currency: body.currency });
+    }
     // Turning the customer app on gives the shop its customer code (kept if turned off and on again).
     let customerCode = a.tenant.customerCode;
     if (body.customerApp.enabled && !customerCode) customerCode = await assignCustomerCode(app.prisma, a.tenant.id);

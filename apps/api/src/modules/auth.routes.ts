@@ -239,6 +239,14 @@ export default async function authRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  /** The user's own screen language, kept for their next sign-in on any device. */
+  app.put('/language', async (req) => {
+    const a = requireAuth(req);
+    const { language } = parse(z.object({ language: z.enum(['en', 'ar']) }), req.body);
+    await prisma.user.update({ where: { id: a.user.id }, data: { language } });
+    return { ok: true, language };
+  });
+
   const setPinSchema = z.object({ pin: z.string().regex(/^\d{4}$/, 'PIN must be 4 digits').nullable() });
   app.post('/pin/set', async (req) => {
     const a = requireAuth(req);

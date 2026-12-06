@@ -20,7 +20,7 @@ import { num } from '../lib/prisma';
 import type { Ctx } from '../lib/service-context';
 import { subscriptionInfo } from '../lib/subscription';
 import type { TenantDb, TenantTx } from '../lib/tenant-db';
-import { appIcon } from './customer-app.dto';
+import { appIcon, minorUnits } from './customer-app.dto';
 import { cancelOrder, createOrder, priceOrder, type OrderInput, type OrderLineInput, type PricedOrder } from './orders.service';
 
 /** A customer acting in one shop through the app. */
@@ -171,8 +171,9 @@ export async function quote(m: Member, q: QuoteInput, notes?: string | null): Pr
   }
 }
 
-/** The app's PricedOrder (fils), for the live total at checkout. */
+/** The app's PricedOrder (minor units of the shop's currency), for the live total at checkout. */
 export async function pricedDto(m: Member, q: Quote, handover: Handover) {
+  const minor = minorUnits(m.settings.currency);
   const items = await m.db.itemType.findMany({ where: { id: { in: q.priced.lines.map((l) => l.input.itemTypeId) } }, select: { id: true, imageKey: true, nameAr: true } });
   const byId = new Map(items.map((i) => [i.id, i]));
   const t = q.priced.totals;
@@ -183,20 +184,20 @@ export async function pricedDto(m: Member, q: Quote, handover: Handover) {
       icon: appIcon(byId.get(l.input.itemTypeId)?.imageKey),
       service: l.input.serviceTypeId,
       quantity: l.input.quantity,
-      unitPrice: toFils(l.unitPrice),
+      unitPrice: minor(l.unitPrice),
       coveredByPackage: l.coveredByPackage ? l.input.quantity : 0,
       packageUse: l.input.customerPackageId ? [{ packageId: l.input.customerPackageId, count: l.input.quantity }] : [],
-      lineTotal: toFils(l.net),
+      lineTotal: minor(l.net),
       ...(l.input.notes ? { note: l.input.notes } : {}),
     })),
     totals: {
-      subtotal: toFils(t.subtotal) - toFils(t.lineDiscountTotal),
-      expressFee: toFils(t.expressSurcharge),
-      driverFee: toFils(t.serviceCharge),
-      discount: toFils(t.discountTotal),
-      taxable: toFils(t.netAmount),
-      vat: toFils(t.vatAmount),
-      total: toFils(t.total),
+      subtotal: minor(t.subtotal) - minor(t.lineDiscountTotal),
+      expressFee: minor(t.expressSurcharge),
+      driverFee: minor(t.serviceCharge),
+      discount: minor(t.discountTotal),
+      taxable: minor(t.netAmount),
+      vat: minor(t.vatAmount),
+      total: minor(t.total),
     },
     vatBps: Math.round(m.settings.vatRate * 100),
     express: q.input.express,
@@ -279,7 +280,8 @@ export async function placeOrder(m: Member, input: PlaceInput) {
   }
 
   const total = q.priced.totals.total;
-  if (input.expectedTotal !== undefined && input.expectedTotal !== null && input.expectedTotal !== toFils(total)) {
+  // The app sends the total it showed, in minor units of the shop's currency.
+  if (input.expectedTotal !== undefined && input.expectedTotal !== null && input.expectedTotal !== minorUnits(m.settings.currency)(total)) {
     throw new AppError(409, 'price_changed', 'The price changed since you reviewed it');
   }
   if (method === 'WALLET' && toFils(num(m.customer.walletPaid)) + toFils(num(m.customer.walletBonus)) < toFils(total)) {

@@ -111,7 +111,7 @@ export function LineDetailsModal({
       }
       footer={
         <>
-          <Button variant="danger" icon={<Trash2 className="size-4" />} onClick={onRemove} className="mr-auto">
+          <Button variant="danger" icon={<Trash2 className="size-4" />} onClick={onRemove} className="me-auto">
             {t('pos.removeLine')}
           </Button>
           <Button variant="secondary" onClick={onClose}>
@@ -218,7 +218,7 @@ export function LineDetailsModal({
             {draft.damagePhotoIds.map((id) => (
               <div key={id} className="relative">
                 <img src={`/api/files/${id}`} alt="" className="size-16 rounded-lg object-cover" />
-                <button className="absolute -right-1 -top-1 rounded-full bg-slate-800 p-0.5 text-white" onClick={() => set({ damagePhotoIds: draft.damagePhotoIds.filter((x) => x !== id) })} aria-label={t('common.remove')}>
+                <button className="absolute -end-1 -top-1 rounded-full bg-slate-800 p-0.5 text-white" onClick={() => set({ damagePhotoIds: draft.damagePhotoIds.filter((x) => x !== id) })} aria-label={t('common.remove')}>
                   <X className="size-3" />
                 </button>
               </div>

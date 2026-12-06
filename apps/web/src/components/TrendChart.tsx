@@ -75,7 +75,8 @@ export function TrendChart({
   for (let i = 1; i < ends.length; i++) if (ends[i].yy - ends[i - 1].yy < 14) ends[i].yy = ends[i - 1].yy + 14;
 
   return (
-    <div>
+    // Time runs left to right on the chart in Arabic too; the legend and labels keep their own direction.
+    <div dir="ltr">
       <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-slate-600">
         {series.map((s) => (
           <span key={s.key} className="flex items-center gap-1.5">
@@ -83,7 +84,7 @@ export function TrendChart({
             {s.label}
           </span>
         ))}
-        <button className="ml-auto text-xs font-medium text-brand-700 hover:underline" onClick={() => setTable((v) => !v)}>
+        <button className="ms-auto text-xs font-medium text-brand-700 hover:underline" onClick={() => setTable((v) => !v)}>
           {table ? t('dashboard.showChart') : t('dashboard.showTable')}
         </button>
       </div>
@@ -211,11 +212,11 @@ export function BarList({ rows, color = '#2a78d6', format = (v: number) => v.toL
             <span className="truncate text-slate-700">{r.label}</span>
             <span className="shrink-0 font-semibold tabular-nums text-slate-900">
               {format(r.value)}
-              {r.sub && <span className="ml-1 font-normal text-slate-500">{r.sub}</span>}
+              {r.sub && <span className="ms-1 font-normal text-slate-500">{r.sub}</span>}
             </span>
           </div>
-          <div className="h-2.5 rounded-r bg-slate-100">
-            <div className="h-full rounded-r" style={{ width: `${(r.value / max) * 100}%`, background: color }} />
+          <div className="h-2.5 rounded-e bg-slate-100">
+            <div className="h-full rounded-e" style={{ width: `${(r.value / max) * 100}%`, background: color }} />
           </div>
         </li>
       ))}

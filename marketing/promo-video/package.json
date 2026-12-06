@@ -1,0 +1,34 @@
+{
+  "name": "ghassla-promo-video",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Ghassla promo video (Remotion)",
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio --no-open",
+    "render:vertical": "remotion render PromoVertical out/ghassla-promo-vertical.mp4",
+    "render:wide": "remotion render PromoWide out/ghassla-promo-wide.mp4",
+    "render:vertical:ar": "remotion render PromoVerticalAr out/ghassla-promo-vertical-ar.mp4",
+    "render:wide:ar": "remotion render PromoWideAr out/ghassla-promo-wide-ar.mp4",
+    "render:cut": "remotion render CutVertical out/ghassla-fastcut.mp4 --muted",
+    "render:cut:ar": "remotion render CutVerticalAr out/ghassla-fastcut-ar.mp4 --muted",
+    "doc:fetch": "node scripts/fetch-doc-assets.mjs",
+    "doc:mix": "python3 scripts/doc_mix.py en && python3 scripts/doc_mix.py ar",
+    "render:doc": "remotion render DocFilm out/ghassla-doc-film.mp4 && cp out/ghassla-doc-film.mp4 public/doc/film-en.mp4 && remotion render DocVertical out/ghassla-doc-vertical.mp4",
+    "render:doc:ar": "remotion render DocFilmAr out/ghassla-doc-film-ar.mp4 && cp out/ghassla-doc-film-ar.mp4 public/doc/film-ar.mp4 && remotion render DocVerticalAr out/ghassla-doc-vertical-ar.mp4",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "@remotion/fonts": "4.0.548",
+    "@remotion/media": "4.0.548",
+    "@remotion/transitions": "4.0.548",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.4",
+    "typescript": "^5.9.3"
+  }
+}

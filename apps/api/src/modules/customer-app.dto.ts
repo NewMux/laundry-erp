@@ -2,10 +2,12 @@ import type { CustomerAddress, CustomerPackage, Order, OrderEvent, OrderItem, Pa
 import {
   DEFAULT_WORKING_HOURS,
   WEEKDAYS,
+  currencyInfo,
   parseSettings,
   toFils,
   waitingOutside,
   type AppSlot,
+  type CurrencyCode,
   type CustomerAppSettings,
   type WorkingHours,
 } from '@laundry/shared';
@@ -46,8 +48,20 @@ export function appIcon(imageKey: string | null | undefined): string {
   return imageKey && APP_ICONS.has(imageKey) ? imageKey : 'other';
 }
 
-const CURRENCY = { code: 'BHD', decimals: 3, symbol: { en: 'BHD', ar: 'د.ب' } } as const;
-export const fils = (v: unknown) => toFils(num(v as never));
+/**
+ * The app's money is an integer number of the currency's minor unit: fils for the dinars and the
+ * Omani rial (3 decimals), halalas, fils or dirhams for SAR, AED and QAR (2 decimals). `minorUnits`
+ * converts a stored amount for one shop's currency; for BHD it is the same as thousandths.
+ */
+export function minorUnits(currency: CurrencyCode): (v: unknown) => number {
+  const factor = 10 ** currencyInfo(currency).decimals;
+  return (v) => Math.round(num(v as never) * factor);
+}
+/** The currency as the app describes it (code, decimals, symbol in English and Arabic). */
+export function currencyDto(currency: CurrencyCode) {
+  const c = currencyInfo(currency);
+  return { code: c.code, decimals: c.decimals, symbol: c.symbol };
+}
 
 // ───────────────────────────── Laundry ─────────────────────────────
 
@@ -97,6 +111,7 @@ const categoryId = (c: string | null) => (c?.trim() ? c.trim() : 'Other');
 
 export async function laundryDto(db: TenantDb | TenantTx, t: Tenant) {
   const settings = parseSettings(t.settings);
+  const minor = minorUnits(settings.currency);
   const a = settings.customerApp;
   const [items, services, prices] = await Promise.all([
     // Area-priced items (curtains, carpets) are measured at the counter, so they are not ordered in the app.
@@ -114,8 +129,8 @@ export async function laundryDto(db: TenantDb | TenantTx, t: Tenant) {
         category: categoryId(it.category),
         icon: appIcon(it.imageKey),
         ...(it.imageFileId ? { imageUrl: itemImagePath(t.id, it.id, it.imageFileId) } : {}),
-        prices: Object.fromEntries(own.map((p) => [p.serviceTypeId, fils(p.price)])),
-        expressPrices: Object.fromEntries(own.filter((p) => p.expressPrice !== null).map((p) => [p.serviceTypeId, fils(p.expressPrice)])),
+        prices: Object.fromEntries(own.map((p) => [p.serviceTypeId, minor(p.price)])),
+        expressPrices: Object.fromEntries(own.filter((p) => p.expressPrice !== null).map((p) => [p.serviceTypeId, minor(p.expressPrice)])),
       };
     })
     .filter((g) => Object.keys(g.prices).length > 0);
@@ -138,13 +153,13 @@ export async function laundryDto(db: TenantDb | TenantTx, t: Tenant) {
     // Conservative: the slowest service, so the app never offers a delivery the shop can't make.
     turnaroundHours: Math.max(24, ...offered.map((s) => s.turnaroundHours)),
     legal: { crNumber: t.crNumber ?? '', vatNumber: t.vatNumber ?? '' },
-    currency: CURRENCY,
+    currency: currencyDto(settings.currency),
     vatBps: Math.round(settings.vatRate * 100),
     pricesIncludeVat: settings.pricesIncludeVat,
     express: {
       enabled: expressEnabled,
       surchargeBps: percent ? Math.round(settings.expressSurchargeValue * 100) : 0,
-      surchargeFixed: percent ? 0 : toFils(settings.expressSurchargeValue),
+      surchargeFixed: percent ? 0 : minor(settings.expressSurchargeValue),
       promiseHours: Math.max(1, ...offered.map((s) => s.expressTurnaroundHours)),
     },
     services: offered.map((s) => s.id),
@@ -155,10 +170,10 @@ export async function laundryDto(db: TenantDb | TenantTx, t: Tenant) {
       counter: a.counter,
       // Bringing an order out to the car is a way of collecting at the counter.
       curbside: a.counter && a.curbside,
-      pickup: { enabled: a.pickup.enabled, fee: toFils(a.pickup.fee) },
-      delivery: { enabled: a.delivery.enabled, fee: toFils(a.delivery.fee) },
-      ...(a.roundTripFee !== null ? { roundTripFee: toFils(a.roundTripFee) } : {}),
-      ...(a.freeAbove !== null ? { freeAbove: toFils(a.freeAbove) } : {}),
+      pickup: { enabled: a.pickup.enabled, fee: minor(a.pickup.fee) },
+      delivery: { enabled: a.delivery.enabled, fee: minor(a.delivery.fee) },
+      ...(a.roundTripFee !== null ? { roundTripFee: minor(a.roundTripFee) } : {}),
+      ...(a.freeAbove !== null ? { freeAbove: minor(a.freeAbove) } : {}),
       slots: a.slots.map(slotOut),
     },
   };
@@ -182,7 +197,8 @@ export function addressDto(a: CustomerAddress) {
 }
 
 /** Item-count packages, which pay for the garments they cover at checkout. */
-export function packageDto(p: CustomerPackage) {
+export function packageDto(p: CustomerPackage, currency: CurrencyCode) {
+  const minor = minorUnits(currency);
   return {
     id: p.id,
     name: text(p.name),
@@ -198,14 +214,15 @@ export function packageDto(p: CustomerPackage) {
  * Credit packages ("Pay BHD 20, get BHD 25"): what was paid and the bonus on top. Both are already
  * in the wallet balance; this says where the bonus came from, what's left of it and when it expires.
  */
-export function creditPackageDto(p: CustomerPackage, now = new Date()) {
+export function creditPackageDto(p: CustomerPackage, currency: CurrencyCode, now = new Date()) {
+  const minor = minorUnits(currency);
   const live = p.status === 'ACTIVE' && (!p.expiresAt || p.expiresAt > now);
   return {
     id: p.id,
     name: text(p.name),
-    paid: fils(p.pricePaid),
-    bonus: fils(p.bonusGranted),
-    bonusLeft: live ? fils(p.bonusRemaining) : 0,
+    paid: minor(p.pricePaid),
+    bonus: minor(p.bonusGranted),
+    bonusLeft: live ? minor(p.bonusRemaining) : 0,
     ...(p.expiresAt ? { expiresAt: p.expiresAt.toISOString() } : {}),
     boughtAt: p.createdAt.toISOString(),
   };
@@ -230,7 +247,8 @@ const METHOD_OUT: Record<string, string> = {
   PACKAGE: 'wallet',
 };
 
-export function transactionDto(t: WalletTransaction, payment: Pick<Payment, 'method'> | undefined, orderNo: number | null | undefined) {
+export function transactionDto(t: WalletTransaction, payment: Pick<Payment, 'method'> | undefined, orderNo: number | null | undefined, currency: CurrencyCode) {
+  const minor = minorUnits(currency);
   const base = TXN_TITLE[t.type] ?? TXN_TITLE.ADJUSTMENT;
   const suffix = orderNo ? ` #${orderNo}` : '';
   const bonusOnly = toFils(num(t.paidDelta)) === 0 && toFils(num(t.bonusDelta)) !== 0;
@@ -239,7 +257,7 @@ export function transactionDto(t: WalletTransaction, payment: Pick<Payment, 'met
     laundryId: t.tenantId,
     title: { en: `${base.en}${suffix}`, ar: `${base.ar}${suffix}` },
     at: t.createdAt.toISOString(),
-    amount: toFils(num(t.paidDelta)) + toFils(num(t.bonusDelta)),
+    amount: minor(t.paidDelta) + minor(t.bonusDelta),
     method: payment ? (METHOD_OUT[payment.method] ?? 'wallet') : bonusOnly ? 'promo' : 'wallet',
     ...(t.orderId ? { orderId: t.orderId } : {}),
   };
@@ -291,7 +309,8 @@ const slotJson = (v: unknown) => {
   return s ? { date: s.date, slotId: s.slotId, label: s.label } : undefined;
 };
 
-export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind' | 'amount'>[], looks: ItemLook) {
+export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind' | 'amount'>[], looks: ItemLook, currency: CurrencyCode) {
+  const minor = minorUnits(currency);
   const firstAt = (to: string) => o.events.filter((e) => e.toStatus === to).sort((a, b) => +a.createdAt - +b.createdAt)[0]?.createdAt.toISOString();
   const timeline: Record<string, string> = {};
   if (o.source === 'APP') timeline[o.inbound === 'PICKUP' ? 'awaiting_pickup' : 'awaiting_dropoff'] = o.createdAt.toISOString();
@@ -311,7 +330,7 @@ export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind'
   const orderPayments = payments.filter((p) => p.kind === 'ORDER' && num(p.amount) > 0);
   const method = o.appPaymentMethod ?? orderPayments[0]?.method ?? 'CASH';
   const paid = o.paymentState === 'PAID' && toFils(num(o.total)) > 0;
-  const subtotal = o.items.reduce((s, it) => s + toFils(num(it.lineTotal)), 0);
+  const subtotal = o.items.reduce((s, it) => s + minor(it.lineTotal), 0);
   return {
     id: o.id,
     laundryId: o.tenantId,
@@ -320,7 +339,7 @@ export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind'
     status: appStatus(o),
     ...(o.expectedAt ? { readyBy: o.expectedAt.toISOString() } : {}),
     timeline,
-    currency: CURRENCY,
+    currency: currencyDto(currency),
     lines: o.items.map((it) => ({
       garmentId: it.itemTypeId ?? '',
       name: text(it.itemName, it.itemTypeId ? looks.get(it.itemTypeId)?.nameAr : null),
@@ -329,20 +348,20 @@ export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind'
       service: it.serviceTypeId ?? '',
       serviceName: text(it.serviceName),
       quantity: it.quantity,
-      unitPrice: fils(it.unitPrice),
+      unitPrice: minor(it.unitPrice),
       coveredByPackage: it.customerPackageId ? it.quantity : 0,
       packageUse: it.customerPackageId ? [{ packageId: it.customerPackageId, count: it.quantity }] : [],
-      lineTotal: fils(it.lineTotal),
+      lineTotal: minor(it.lineTotal),
       ...(it.notes ? { note: it.notes } : {}),
     })),
     totals: {
       subtotal,
-      expressFee: fils(o.expressSurcharge),
-      driverFee: fils(o.driverFee),
-      discount: fils(o.discountTotal),
-      taxable: fils(o.netAmount),
-      vat: fils(o.vatAmount),
-      total: fils(o.total),
+      expressFee: minor(o.expressSurcharge),
+      driverFee: minor(o.driverFee),
+      discount: minor(o.discountTotal),
+      taxable: minor(o.netAmount),
+      vat: minor(o.vatAmount),
+      total: minor(o.total),
     },
     vatBps: Math.round(num(o.vatRate) * 100),
     express: o.express,

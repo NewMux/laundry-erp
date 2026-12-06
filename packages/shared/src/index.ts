@@ -1,5 +1,6 @@
 export * from './enums';
 export * from './permissions';
+export * from './currency';
 export * from './money';
 export * from './status';
 export * from './phone';

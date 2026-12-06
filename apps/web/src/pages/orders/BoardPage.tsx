@@ -47,8 +47,8 @@ export default function BoardPage() {
           <>
             <Switch checked={express} onChange={setExpress} label={t('orders.express')} />
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <Input className="w-56 pl-9" placeholder={t('common.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+              <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <Input className="w-56 ps-9" placeholder={t('common.search')} value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
           </>
         }
@@ -102,7 +102,7 @@ export default function BoardPage() {
                               aria-label={t('orders.advance')}
                               title={t('orders.advance')}
                             >
-                              <ArrowRight className="size-4" />
+                              <ArrowRight className="size-4 rtl:-scale-x-100" />
                             </button>
                           ) : null
                         }

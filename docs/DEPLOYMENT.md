@@ -40,7 +40,7 @@ Uploaded files (logos, item photos, damage photos, staff documents) live in the 
 5. **Deploy.** The first start applies all migrations and creates the super admin. Sign in at `/login` with the super admin email and no shop code.
 6. **Test the backup once.** Run `docker compose exec backup backup.sh` from Coolify's terminal on the `backup` container, and check that the log ends with `Done`.
 
-Leave `SEED_DEMO=false` in production. On a staging server, `SEED_DEMO=true` creates the `demo` laundry.
+Leave `SEED_DEMO=false` in production. On a staging server, `SEED_DEMO=true` creates the `demo` laundry. Its default password `demo1234` is printed in this repository's README, so a production server never uses it: there the demo shop is only created with a strong `DEMO_PASSWORD` (12+ characters, not a common default), and every start warns in the log while an existing demo shop still accepts `demo1234`.
 
 ## Without Coolify
 
@@ -136,9 +136,10 @@ All of this is configured in [`vercel.json`](../vercel.json) using Vercel **serv
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | *Project Settings → API Keys*: project URL and the **secret** (or legacy `service_role`) key. Server-side only. |
    | `SUPABASE_STORAGE_BUCKET` | `uploads` (created by the build) |
    | `SEED_DEMO` | `true` only on the test project, to create the `demo` shop |
+   | `DEMO_PASSWORD` | Password of the demo shop's users. Unset, it is the public `demo1234`, which a Production build refuses: there the demo shop is only created with 12+ characters that are not a common default, and the build log warns while an existing demo shop still accepts `demo1234` |
    | `MIGRATE_ON_BUILD` | See below |
 
-5. **Deploy.** The `api` build runs `prisma generate`, `prisma migrate deploy`, creates the plans and the super admin, the demo shop if `SEED_DEMO=true`, and the storage bucket. Then sign in at `/login`: the super admin with no shop code, or the demo shop (`demo` / `owner` / `demo1234`).
+5. **Deploy.** The `api` build runs `prisma generate`, `prisma migrate deploy`, creates the plans and the super admin, the demo shop if `SEED_DEMO=true`, and the storage bucket. Then sign in at `/login`: the super admin with no shop code, or the demo shop (`demo` / `owner` / `demo1234`, or `DEMO_PASSWORD` on Production).
 6. **Check the crons** in *Project → Settings → Cron Jobs*. Use *Run* once on each and check the response is `{"ok":true,…}`. Crons only run on the production deployment.
 
 ### Migrations and environments
@@ -206,6 +207,7 @@ Push to the deployed branch, then redeploy in Coolify (or enable auto-deploy). M
 | `CHROMIUM_PATH` | bundled headless shell | override only if you bring your own Chromium |
 | `RUN_MIGRATIONS` | `true` | set `false` to manage migrations yourself |
 | `SEED_DEMO` | `false` | creates the `demo` laundry on start |
+| `DEMO_PASSWORD` | `demo1234` outside production | password of the demo laundry's users; in production required (12+ characters, not a common default) or no demo laundry is created |
 | `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` | — | created only if no super admin exists |
 | `CRON_SECRET` | — | enables `/api/cron/*` (not needed in Docker: jobs run in-process) |
 | `WHATSAPP_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` / `WHATSAPP_OTP_TEMPLATE` / `WHATSAPP_OTP_LANGUAGE` | — / — / — / `en` | customer-app sign-in codes by WhatsApp (see below) |
@@ -232,7 +234,7 @@ Public signup is **off** by default (`PUBLIC_SIGNUP` unset or `false`): `/signup
 1. Agree the plan with the laundry and receive its payment (bank transfer, BenefitPay, cash: recorded by hand).
 2. Sign in as the platform super admin (no shop code) and create the shop: name, shop code, plan, and the owner's name, username and a temporary password. Give it a short trial (or 0 days) if the payment is already in.
 3. Open the shop and press **Renew** for the months paid. That activates the account, marks it paid and sets the period end. When the period ends the account becomes read-only; its data is never deleted.
-4. Send the owner the shop code, username and temporary password (they change it at first sign-in), or issue a **Reset link** instead.
+4. Send the owner the shop code and username with a **Reset link** (preferred: they choose their own password and you never know it), or with the temporary password. Nothing forces a temporary password to be changed, so ask the owner to change it at once from the user menu (**Change password**).
 5. If the shop will use the customer app, the owner turns on Settings → Customer app and gives customers the shop code.
 
 To let laundries sign themselves up for a trial instead, set `PUBLIC_SIGNUP=true` (and turn on the bot check below).

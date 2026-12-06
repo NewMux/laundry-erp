@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { currencySymbol } from '../../lib/format';
 import { Plus, Trash2 } from 'lucide-react';
 import { DEFAULT_APP_SLOTS, type CustomerAppSettings as AppSettings, type TenantSettings } from '@laundry/shared';
 import { Badge, Button, Card, Field, IconButton, Input, Loading, MoneyInput, Switch } from '../../components/ui';
@@ -55,20 +56,20 @@ export default function CustomerAppSettings() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2 rounded-lg p-3 ring-1 ring-slate-200">
               <Switch checked={a.pickup.enabled} onChange={(v) => set({ pickup: { ...a.pickup, enabled: v } })} label={t('customerApp.pickup')} />
-              <Field label={t('customerApp.pickupFee')}>
+              <Field label={t('customerApp.pickupFee', { currency: currencySymbol() })}>
                 <MoneyInput value={a.pickup.fee} onChange={(v) => set({ pickup: { ...a.pickup, fee: money(v) } })} disabled={!a.pickup.enabled} />
               </Field>
             </div>
             <div className="space-y-2 rounded-lg p-3 ring-1 ring-slate-200">
               <Switch checked={a.delivery.enabled} onChange={(v) => set({ delivery: { ...a.delivery, enabled: v } })} label={t('customerApp.delivery')} />
-              <Field label={t('customerApp.deliveryFee')}>
+              <Field label={t('customerApp.deliveryFee', { currency: currencySymbol() })}>
                 <MoneyInput value={a.delivery.fee} onChange={(v) => set({ delivery: { ...a.delivery, fee: money(v) } })} disabled={!a.delivery.enabled} />
               </Field>
             </div>
-            <Field label={t('customerApp.roundTrip')} hint={t('customerApp.roundTripHint')}>
+            <Field label={t('customerApp.roundTrip', { currency: currencySymbol() })} hint={t('customerApp.roundTripHint')}>
               <Input inputMode="decimal" placeholder="—" value={a.roundTripFee ?? ''} disabled={!(a.pickup.enabled && a.delivery.enabled)} onChange={(e) => set({ roundTripFee: optMoney(e.target.value) })} />
             </Field>
-            <Field label={t('customerApp.freeAbove')} hint={t('customerApp.freeAboveHint')}>
+            <Field label={t('customerApp.freeAbove', { currency: currencySymbol() })} hint={t('customerApp.freeAboveHint')}>
               <Input inputMode="decimal" placeholder="—" value={a.freeAbove ?? ''} disabled={!drivers} onChange={(e) => set({ freeAbove: optMoney(e.target.value) })} />
             </Field>
           </div>

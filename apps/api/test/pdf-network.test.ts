@@ -1,10 +1,20 @@
 /** The PDF renderer gets no network: customer-entered text in a receipt must not be able to make the server fetch URLs. */
+import fs from 'node:fs';
 import http from 'node:http';
+import { chromium } from 'playwright-core';
 import { afterAll, describe, expect, it } from 'vitest';
-import { closePdf, renderPdf } from '../src/pdf/render';
+import { chromiumPath, closePdf, renderPdf } from '../src/pdf/render';
 
-// Needs a Chromium (CHROMIUM_PATH, a system one, or Playwright's); skipped where there is none.
-const hasChromium = !!process.env.CHROMIUM_PATH;
+// Runs wherever the renderer finds a Chromium: CHROMIUM_PATH, a system one, or Playwright's own
+// (`npx playwright install chromium`, as CI does). Skipped only where there is none.
+function playwrightChromium(): string {
+  try {
+    return chromium.executablePath();
+  } catch {
+    return '';
+  }
+}
+const hasChromium = !!chromiumPath() || fs.existsSync(playwrightChromium());
 
 afterAll(() => closePdf());
 

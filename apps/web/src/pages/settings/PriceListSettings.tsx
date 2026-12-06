@@ -227,8 +227,8 @@ function PriceCell({ price, express, onSave, disabled }: { price: number | null;
   };
   return (
     <div className="space-y-1">
-      <input className="h-8 w-24 rounded-md border border-slate-300 px-2 text-right text-sm tabular-nums disabled:bg-slate-50" inputMode="decimal" placeholder="—" disabled={disabled} value={p} onChange={(e) => setP(e.target.value.replace(/[^\d.]/g, ''))} onBlur={commit} aria-label={t('settings.price')} />
-      <input className="h-7 w-24 rounded-md border border-dashed border-violet-300 px-2 text-right text-xs tabular-nums text-violet-700 placeholder:text-violet-300 disabled:bg-slate-50" inputMode="decimal" placeholder={t('settings.expressPrice')} disabled={disabled || p === ''} value={x} onChange={(e) => setX(e.target.value.replace(/[^\d.]/g, ''))} onBlur={commit} aria-label={t('settings.expressPrice')} />
+      <input className="h-8 w-24 rounded-md border border-slate-300 px-2 text-end text-sm tabular-nums disabled:bg-slate-50" inputMode="decimal" placeholder="—" disabled={disabled} value={p} onChange={(e) => setP(e.target.value.replace(/[^\d.]/g, ''))} onBlur={commit} aria-label={t('settings.price')} />
+      <input className="h-7 w-24 rounded-md border border-dashed border-violet-300 px-2 text-end text-xs tabular-nums text-violet-700 placeholder:text-violet-300 disabled:bg-slate-50" inputMode="decimal" placeholder={t('settings.expressPrice')} disabled={disabled || p === ''} value={x} onChange={(e) => setX(e.target.value.replace(/[^\d.]/g, ''))} onBlur={commit} aria-label={t('settings.expressPrice')} />
     </div>
   );
 }

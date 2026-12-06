@@ -9,8 +9,9 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import type { AppConfig } from './config';
 import { loadAuth, requireTenant, scopedDb } from './lib/context';
 import { CSP_DIRECTIVES } from './lib/csp';
-import { AppError } from './lib/errors';
+import { AppError, localizeError } from './lib/errors';
 import { pgRateLimitStore } from './lib/rate-limit-store';
+import { requestContext, requestCurrency, requestLang } from './lib/request-context';
 import { createStorage, type FileStorage } from './lib/storage';
 import type { TenantDb } from './lib/tenant-db';
 import { closePdf } from './pdf/render';
@@ -148,27 +149,29 @@ export async function buildApp(prisma: PrismaClient, config: AppConfig): Promise
     }
   });
 
+  // The shop's currency and the language of messages, for code that has no request at hand (zMoney,
+  // validation messages). Set in the last hook before the handler, once the body is parsed, so it
+  // carries through the handler.
+  app.addHook('preHandler', (req, _reply, done) => {
+    requestContext.run({ currency: requestCurrency(req), lang: requestLang(req) }, () => done());
+  });
+
   app.setErrorHandler((err, req, reply) => {
-    if (err instanceof AppError) {
-      return reply.status(err.statusCode).send({ error: { code: err.code, message: err.message, details: err.details } });
-    }
+    // Messages are in the language the staff app asked for (X-Lang); codes never change.
+    const lang = requestLang(req);
+    const currency = requestCurrency(req);
+    const fail = (status: number, code: string, message: string, extra: { details?: unknown; text?: AppError['text'] } = {}) =>
+      reply.status(status).send({ error: { code, message: localizeError(lang, currency, code, message, extra.text), details: extra.details } });
+    if (err instanceof AppError) return fail(err.statusCode, err.code, err.message, { details: err.details, text: err.text });
     if (err instanceof Prisma.PrismaClientKnownRequestError) {
-      if (err.code === 'P2002') {
-        return reply.status(409).send({ error: { code: 'DUPLICATE', message: 'A record with the same value already exists' } });
-      }
-      if (err.code === 'P2025') {
-        return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Record not found' } });
-      }
+      if (err.code === 'P2002') return fail(409, 'DUPLICATE', 'A record with the same value already exists');
+      if (err.code === 'P2025') return fail(404, 'NOT_FOUND', 'Record not found');
     }
     const e = err as { statusCode?: number; code?: string; message?: string };
-    if (e.statusCode === 429) {
-      return reply.status(429).send({ error: { code: 'RATE_LIMITED', message: 'Too many attempts. Please wait a minute and try again.' } });
-    }
-    if (e.statusCode && e.statusCode < 500) {
-      return reply.status(e.statusCode).send({ error: { code: e.code ?? 'BAD_REQUEST', message: e.message } });
-    }
+    if (e.statusCode === 429) return fail(429, 'RATE_LIMITED', 'Too many attempts. Please wait a minute and try again.');
+    if (e.statusCode && e.statusCode < 500) return fail(e.statusCode, e.code ?? 'BAD_REQUEST', e.message ?? 'Bad request');
     req.log.error(err);
-    return reply.status(500).send({ error: { code: 'INTERNAL', message: 'Something went wrong. Please try again.' } });
+    return fail(500, 'INTERNAL', 'Something went wrong. Please try again.');
   });
 
   app.get('/api/health', async () => {

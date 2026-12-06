@@ -7,7 +7,7 @@ import { ArrowLeft, Banknote, FileText, MapPin, MessageCircle, Pencil, Plus, Pri
 import { bhDate } from '@laundry/shared';
 import { api, openFile, qs } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { date, dateTime, money, phone } from '../../lib/format';
+import { date, dateTime, forward, money, phone, withCurrency } from '../../lib/format';
 import { printTopup, reprintTopup } from '../../lib/print';
 import { useCatalog } from '../../lib/catalog';
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Input, Loading, Modal, MoneyInput, PageHeader, Select, Stat, Tabs, Textarea } from '../../components/ui';
@@ -69,7 +69,7 @@ export default function CustomerDetailPage() {
       <PageHeader
         back={
           <button onClick={() => navigate(-1)} className="mb-1 flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
-            <ArrowLeft className="size-4" /> {t('common.back')}
+            <ArrowLeft className="size-4 rtl:-scale-x-100" /> {t('common.back')}
           </button>
         }
         title={<span className="bidi">{c.name}</span>}
@@ -136,7 +136,7 @@ export default function CustomerDetailPage() {
             <p className="mt-1 flex items-center gap-1 text-sm text-slate-600">
               <MapPin className="size-4" /> {address}
               {c.mapUrl && (
-                <a href={c.mapUrl} target="_blank" rel="noreferrer" className="ml-2 text-brand-700 underline">
+                <a href={c.mapUrl} target="_blank" rel="noreferrer" className="ms-2 text-brand-700 underline">
                   {t('customers.map')}
                 </a>
               )}
@@ -349,7 +349,16 @@ function TopupModal({ open, customer, shop, onClose, onDone }: { open: boolean; 
       setPackageId(null);
       try {
         await printTopup(
-          { name: shop?.name ?? '', address: shop?.address, phone: shop?.phone, vatNumber: shop?.vatNumber, crNumber: shop?.crNumber, logoUrl: shop?.logoFileId ? `/api/files/${shop.logoFileId}` : null },
+          {
+            name: shop?.name ?? '',
+            address: shop?.address,
+            phone: shop?.phone,
+            vatNumber: shop?.vatNumber,
+            crNumber: shop?.crNumber,
+            logoUrl: shop?.logoFileId ? `/api/files/${shop.logoFileId}` : null,
+            currency: shop?.settings?.currency,
+            language: shop?.settings?.documentLanguage,
+          },
           r.receipt,
           shop?.settings?.receipt,
         );
@@ -380,11 +389,11 @@ function TopupModal({ open, customer, shop, onClose, onDone }: { open: boolean; 
                 <button
                   key={p.id}
                   onClick={() => setPackageId(packageId === p.id ? null : p.id)}
-                  className={clsx('rounded-xl border-2 p-3 text-left', packageId === p.id ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 hover:bg-slate-50')}
+                  className={clsx('rounded-xl border-2 p-3 text-start', packageId === p.id ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 hover:bg-slate-50')}
                 >
                   <div className="font-semibold">{p.name}</div>
                   <div className="text-xs text-slate-500">
-                    BHD {money(p.price)} {p.kind === 'CREDIT' ? `→ ${money(p.creditValue)}` : `· ${t('common.itemsCount', { count: p.itemCount })}`}
+                    {withCurrency(p.price)} {p.kind === 'CREDIT' ? `${forward()} ${withCurrency(p.creditValue)}` : `· ${t('common.itemsCount', { count: p.itemCount })}`}
                     {p.validityDays ? ` · ${t('common.daysShort', { count: p.validityDays })}` : ''}
                   </div>
                 </button>

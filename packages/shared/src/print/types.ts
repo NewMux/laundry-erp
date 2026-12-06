@@ -1,4 +1,6 @@
+import type { CurrencyCode } from '../currency';
 import type { ItemUnit, PaymentMethod } from '../enums';
+import type { DocLanguage } from '../settings';
 
 export interface PrintShop {
   name: string;
@@ -7,6 +9,10 @@ export interface PrintShop {
   vatNumber?: string | null;
   crNumber?: string | null;
   logoUrl?: string | null;
+  /** Currency of the amounts; BHD when missing. */
+  currency?: CurrencyCode;
+  /** Language the document is printed in (pass the matching translator); English when missing. */
+  language?: DocLanguage;
 }
 
 export interface PrintOrderItem {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { builtInName } from '../../lib/format';
 import clsx from 'clsx';
 import { Lock } from 'lucide-react';
 import { ACTIONS, CAPS, MODULES, type Permissions } from '@laundry/shared';
@@ -51,7 +52,7 @@ export default function RolesSettings() {
 
   return (
     <div className="space-y-3">
-      <Tabs value={role.id} onChange={setRoleId} tabs={roles.map((r) => ({ value: r.id, label: r.name, count: r.users }))} />
+      <Tabs value={role.id} onChange={setRoleId} tabs={roles.map((r) => ({ value: r.id, label: builtInName(t, 'roles', r.name), count: r.users }))} />
       {!q.data.canCustomize && <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t('settings.customPermissionsAddon')}</div>}
       {!role.editable && (
         <div className="flex items-center gap-2 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">

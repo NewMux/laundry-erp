@@ -129,6 +129,8 @@ model User {
   failedLogins Int       @default(0)
   lockedUntil  DateTime?
   lastLoginAt  DateTime?
+  /// The user's own screen language ("en" or "ar"); unset follows the device they sign in on.
+  language     String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   sessions     Session[]
@@ -606,6 +608,9 @@ model OrderItem {
   damagePhotoIds     String[]      @default([])
   customerPackageId  String?
   pieces             OrderPiece[]
+
+  /// Loading an order's lines (`include: { items }` filters on orderId alone).
+  @@index([orderId])
 }
 
 model OrderPiece {
@@ -624,6 +629,8 @@ model OrderPiece {
 
   @@unique([orderId, pieceNo])
   @@index([tenantId])
+  /// Loading a line's pieces (`include: { pieces }` on an order item).
+  @@index([orderItemId])
 }
 
 model OrderEvent {
@@ -711,6 +718,8 @@ model Payment {
   @@index([tenantId, businessDate])
   @@index([tenantId, orderId])
   @@index([tenantId, customerId])
+  /// An order's payments (`include: { payments }` filters on orderId alone, which the index above can't serve).
+  @@index([orderId])
 }
 
 model CashClosing {

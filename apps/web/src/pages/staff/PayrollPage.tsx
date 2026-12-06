@@ -5,7 +5,7 @@ import { CheckCircle2, FileText, RefreshCw } from 'lucide-react';
 import { addMonths, bhDate } from '@laundry/shared';
 import { api, openFile } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { date, money } from '../../lib/format';
+import { date, money, withCurrency } from '../../lib/format';
 import { Badge, Button, Card, Empty, Field, Input, Loading, Modal, PageHeader, Select } from '../../components/ui';
 import { useToast } from '../../components/toast';
 
@@ -75,7 +75,7 @@ export default function PayrollPage() {
             <ul className="divide-y divide-slate-100">
               {runs.data.runs.map((r: any) => (
                 <li key={r.id}>
-                  <button onClick={() => setRunId(r.id)} className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm hover:bg-slate-50 ${runId === r.id ? 'bg-brand-50' : ''}`}>
+                  <button onClick={() => setRunId(r.id)} className={`flex w-full items-center justify-between px-4 py-3 text-start text-sm hover:bg-slate-50 ${runId === r.id ? 'bg-brand-50' : ''}`}>
                     <span className="font-semibold">{r.month}</span>
                     <span className="flex items-center gap-2">
                       <span className="tabular-nums text-slate-600">{money(r.totalNet)}</span>
@@ -149,7 +149,7 @@ export default function PayrollPage() {
                       <td className="num">{Number(i.deductions) ? `−${money(i.deductions)}` : '—'}</td>
                       <td className="num">{Number(i.advances) ? `−${money(i.advances)}` : '—'}</td>
                       <td className="num font-bold">{money(i.net)}</td>
-                      <td className="text-right">
+                      <td className="text-end">
                         <button className="inline-flex items-center gap-1 text-xs text-brand-700 hover:underline" onClick={() => openFile(`/api/documents/payslip/${i.id}`)}>
                           <FileText className="size-3.5" /> {t('payroll.payslip')}
                         </button>
@@ -190,7 +190,7 @@ export default function PayrollPage() {
             </Select>
           </Field>
           <div className="rounded-lg bg-slate-50 p-3 text-sm">
-            {t('payroll.totalNet')}: <b>BHD {money(current?.totalNet)}</b>
+            {t('payroll.totalNet')}: <b>{withCurrency(current?.totalNet)}</b>
           </div>
         </div>
       </Modal>
