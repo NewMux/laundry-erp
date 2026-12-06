@@ -93,7 +93,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={clsx('input pr-8', className)} {...rest}>
+    <select className={clsx('input pe-8', className)} {...rest}>
       {children}
     </select>
   );
@@ -104,10 +104,10 @@ export function MoneyInput({ value, onChange, className, ...rest }: Omit<InputHT
   const { t } = useTranslation();
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-slate-400">{t('common.bhd')}</span>
+      <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-xs font-semibold text-slate-400">{t('common.bhd')}</span>
       <input
         inputMode="decimal"
-        className={clsx('input pl-12 tabular-nums', className)}
+        className={clsx('input ps-12 tabular-nums', className)}
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ''))}
         {...rest}
@@ -127,7 +127,7 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
         onClick={() => onChange(!checked)}
         className={clsx('relative h-6 w-11 shrink-0 rounded-full transition', checked ? 'bg-brand-600' : 'bg-slate-300')}
       >
-        <span className={clsx('absolute top-0.5 size-5 rounded-full bg-white shadow transition-all', checked ? 'left-[22px]' : 'left-0.5')} />
+        <span className={clsx('absolute top-0.5 size-5 rounded-full bg-white shadow transition-all', checked ? 'start-[22px]' : 'start-0.5')} />
       </button>
       {label && <span className="text-sm text-slate-700">{label}</span>}
     </label>

@@ -53,7 +53,7 @@ export default function UsersSettings() {
                   </td>
                   <td className="text-slate-600">{u.employee?.name}</td>
                   <td className="whitespace-nowrap text-slate-600">{dateTime(u.lastLoginAt)}</td>
-                  <td className="text-right">
+                  <td className="text-end">
                     {can('users', 'edit') && !readOnly && (
                       <button className="text-sm text-brand-700 hover:underline" onClick={() => setEditing(u)}>
                         {t('common.edit')}

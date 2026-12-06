@@ -269,7 +269,7 @@ export default function OrderDetailPage() {
                       {it.customerPackageId && <Badge color="green" className="mt-1">{t('pos.packageApplied')}</Badge>}
                     </div>
                     {showPrices && (
-                      <div className="text-right">
+                      <div className="text-end">
                         <div className="font-semibold tabular-nums">{money(it.lineTotal)}</div>
                         <div className="text-xs text-slate-500 tabular-nums">
                           {money(it.unitPrice)} × {it.unit === 'SQM' ? it.area : it.quantity}
@@ -400,7 +400,7 @@ export default function OrderDetailPage() {
                     <div>
                       <div className="font-medium">
                         {t(`paymentMethod.${p.method}`)}
-                        {p.kind === 'REFUND' && <Badge color="red" className="ml-1">{t('orders.refundBadge')}</Badge>}
+                        {p.kind === 'REFUND' && <Badge color="red" className="ms-1">{t('orders.refundBadge')}</Badge>}
                       </div>
                       <div className="text-xs text-slate-500">
                         {dateTime(p.createdAt)} · {p.createdByName}
@@ -490,7 +490,7 @@ export default function OrderDetailPage() {
               <button
                 key={s}
                 onClick={() => setTargetStatus(s)}
-                className={clsx('rounded-xl border-2 px-3 py-2 text-left text-sm font-semibold', targetStatus === s ? 'border-brand-500 bg-brand-50' : 'border-slate-200')}
+                className={clsx('rounded-xl border-2 px-3 py-2 text-start text-sm font-semibold', targetStatus === s ? 'border-brand-500 bg-brand-50' : 'border-slate-200')}
               >
                 <Badge color={STATUS_COLOR[s]}>{t(`orderStatus.${s}`)}</Badge>
               </button>
@@ -506,7 +506,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-3">
       <dt className="text-slate-500">{label}</dt>
-      <dd className="text-right font-medium tabular-nums">{value}</dd>
+      <dd className="text-end font-medium tabular-nums">{value}</dd>
     </div>
   );
 }

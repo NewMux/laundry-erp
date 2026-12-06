@@ -85,8 +85,8 @@ export default function DeliveryPage() {
         <div className="space-y-3 lg:col-span-2">
           <div className="flex gap-2">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <Input className="h-11 pl-9" placeholder={t('orders.searchPlaceholder')} value={q} onChange={(e) => setQ(e.target.value)} />
+              <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <Input className="h-11 ps-9" placeholder={t('orders.searchPlaceholder')} value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             <Button variant="secondary" size="lg" icon={<ScanLine className="size-5" />} onClick={() => setCamera((c) => !c)} aria-label={t('nav.scan')} />
           </div>
@@ -100,7 +100,7 @@ export default function DeliveryPage() {
               <ul className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto">
                 {list.map((x) => (
                   <li key={x.id}>
-                    <button onClick={() => void open(x.id)} className={clsx('flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50', orderId === x.id && 'bg-brand-50')}>
+                    <button onClick={() => void open(x.id)} className={clsx('flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-slate-50', orderId === x.id && 'bg-brand-50')}>
                       <span className="text-lg font-bold tabular-nums">#{x.orderNo}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium bidi">{x.customer?.name ?? t('common.walkIn')}</span>
@@ -152,7 +152,7 @@ export default function DeliveryPage() {
                         disabled={!isReady}
                         onClick={() => setSelected((s) => (on ? s.filter((x) => x !== p.pieceNo) : [...s, p.pieceNo]))}
                         className={clsx(
-                          'flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-left text-sm',
+                          'flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-start text-sm',
                           on ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200',
                           !isReady && 'opacity-50',
                         )}

@@ -136,7 +136,7 @@ export default function CustomerDetailPage() {
             <p className="mt-1 flex items-center gap-1 text-sm text-slate-600">
               <MapPin className="size-4" /> {address}
               {c.mapUrl && (
-                <a href={c.mapUrl} target="_blank" rel="noreferrer" className="ml-2 text-brand-700 underline">
+                <a href={c.mapUrl} target="_blank" rel="noreferrer" className="ms-2 text-brand-700 underline">
                   {t('customers.map')}
                 </a>
               )}
@@ -380,7 +380,7 @@ function TopupModal({ open, customer, shop, onClose, onDone }: { open: boolean; 
                 <button
                   key={p.id}
                   onClick={() => setPackageId(packageId === p.id ? null : p.id)}
-                  className={clsx('rounded-xl border-2 p-3 text-left', packageId === p.id ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 hover:bg-slate-50')}
+                  className={clsx('rounded-xl border-2 p-3 text-start', packageId === p.id ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 hover:bg-slate-50')}
                 >
                   <div className="font-semibold">{p.name}</div>
                   <div className="text-xs text-slate-500">

@@ -83,7 +83,7 @@ export default function EmployeeDetailPage() {
             {info.map(([k, v]) => (
               <div key={k} className="flex justify-between gap-2">
                 <dt className="text-slate-500">{k}</dt>
-                <dd className="text-right font-medium bidi">{v || '—'}</dd>
+                <dd className="text-end font-medium bidi">{v || '—'}</dd>
               </div>
             ))}
             {e.basicSalary !== undefined && (
@@ -151,7 +151,7 @@ export default function EmployeeDetailPage() {
                         </td>
                         <td className="text-slate-600 bidi">{a.note}</td>
                         <td className="num font-semibold">{money(a.amount)}</td>
-                        <td className="text-right">
+                        <td className="text-end">
                           {a.payrollItemId ? (
                             <Badge color="green">{t('staff.settled')}</Badge>
                           ) : (

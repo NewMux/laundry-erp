@@ -75,7 +75,7 @@ export default function PayrollPage() {
             <ul className="divide-y divide-slate-100">
               {runs.data.runs.map((r: any) => (
                 <li key={r.id}>
-                  <button onClick={() => setRunId(r.id)} className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm hover:bg-slate-50 ${runId === r.id ? 'bg-brand-50' : ''}`}>
+                  <button onClick={() => setRunId(r.id)} className={`flex w-full items-center justify-between px-4 py-3 text-start text-sm hover:bg-slate-50 ${runId === r.id ? 'bg-brand-50' : ''}`}>
                     <span className="font-semibold">{r.month}</span>
                     <span className="flex items-center gap-2">
                       <span className="tabular-nums text-slate-600">{money(r.totalNet)}</span>
@@ -149,7 +149,7 @@ export default function PayrollPage() {
                       <td className="num">{Number(i.deductions) ? `−${money(i.deductions)}` : '—'}</td>
                       <td className="num">{Number(i.advances) ? `−${money(i.advances)}` : '—'}</td>
                       <td className="num font-bold">{money(i.net)}</td>
-                      <td className="text-right">
+                      <td className="text-end">
                         <button className="inline-flex items-center gap-1 text-xs text-brand-700 hover:underline" onClick={() => openFile(`/api/documents/payslip/${i.id}`)}>
                           <FileText className="size-3.5" /> {t('payroll.payslip')}
                         </button>

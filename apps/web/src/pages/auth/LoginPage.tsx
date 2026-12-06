@@ -157,7 +157,7 @@ function PinLogin({ users, onDone, onPassword }: { users: { id: string; name: st
         <p className="mb-4 text-sm text-slate-500">{t('auth.choosePin')}</p>
         <div className="grid grid-cols-2 gap-2">
           {users.map((u) => (
-            <button key={u.id} onClick={() => setUser(u)} className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-left hover:border-brand-300 hover:bg-brand-50">
+            <button key={u.id} onClick={() => setUser(u)} className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-start hover:border-brand-300 hover:bg-brand-50">
               <div className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-100">
                 <UserRound className="size-5 text-slate-600" />
               </div>

@@ -62,8 +62,8 @@ export default function OrdersPage() {
       />
       <div className="mb-3 flex flex-col gap-2 md:flex-row md:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <Input className="pl-9" placeholder={t('orders.searchPlaceholder')} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <Input className="ps-9" placeholder={t('orders.searchPlaceholder')} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
         </div>
         <div className="flex items-center gap-2">
           <Input type="date" className="w-40" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} aria-label={t('common.from')} />

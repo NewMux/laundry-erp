@@ -74,8 +74,8 @@ function Tenants() {
     <>
       <div className="mb-3 flex gap-2">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <Input className="pl-9" placeholder={t('common.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <Input className="ps-9" placeholder={t('common.search')} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
           {t('admin.newTenant')}
@@ -112,7 +112,7 @@ function Tenants() {
                   <td>{x.plan?.name ?? '—'}</td>
                   <td>
                     <Badge color={STATE_COLOR[x.subscription.state]}>{t(`admin.state.${x.subscription.state}`)}</Badge>
-                    {x.supportAccessUntil && new Date(x.supportAccessUntil) > new Date() && <Badge color="purple" className="ml-1">{t('admin.supportBadge')}</Badge>}
+                    {x.supportAccessUntil && new Date(x.supportAccessUntil) > new Date() && <Badge color="purple" className="ms-1">{t('admin.supportBadge')}</Badge>}
                   </td>
                   <td className="whitespace-nowrap">{date(x.subscription.endsAt)}</td>
                   <td>{x.subscriptionPaymentStatus}</td>

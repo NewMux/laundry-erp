@@ -351,7 +351,7 @@ export default function PosPage() {
               return (
                 <li key={l.key} className="flex items-center gap-2 px-3 py-2">
                   <ItemImage imageKey={item?.imageKey} imageFileId={item?.imageFileId} alt={item?.name ?? ''} className="size-11 shrink-0" />
-                  <button className="min-w-0 flex-1 text-left" onClick={() => setDetailKey(l.key)}>
+                  <button className="min-w-0 flex-1 text-start" onClick={() => setDetailKey(l.key)}>
                     <div className="flex items-center gap-1 truncate text-sm font-semibold">
                       {item?.name}
                       {item?.unit === 'SQM' && <span className="text-xs font-normal text-slate-500">· {l.area} m²</span>}
@@ -380,7 +380,7 @@ export default function PosPage() {
                       <Plus className="size-4" />
                     </button>
                   </div>
-                  {showPrices && <div className="w-16 text-right text-sm font-semibold tabular-nums">{l.customerPackageId ? '—' : money(total?.net)}</div>}
+                  {showPrices && <div className="w-16 text-end text-sm font-semibold tabular-nums">{l.customerPackageId ? '—' : money(total?.net)}</div>}
                   <button className="rounded p-1 text-slate-400 hover:bg-slate-100" onClick={() => setDetailKey(l.key)} aria-label={t('pos.itemDetails')}>
                     <Pencil className="size-4" />
                   </button>
@@ -417,12 +417,12 @@ export default function PosPage() {
           <Input className="h-9 flex-1 text-xs bidi" placeholder={t('pos.notes')} value={notes} onChange={(e) => setNotes(e.target.value)} />
           {showPrices && maxDiscount > 0 && (
             <div className="flex w-36 shrink-0">
-              <select className="rounded-l-lg border border-r-0 border-slate-300 bg-white px-1 text-xs" value={discountType} onChange={(e) => setDiscountType(e.target.value as 'PERCENT' | 'AMOUNT')} aria-label={t('pos.discount')}>
+              <select className="rounded-s-lg border border-e-0 border-slate-300 bg-white px-1 text-xs" value={discountType} onChange={(e) => setDiscountType(e.target.value as 'PERCENT' | 'AMOUNT')} aria-label={t('pos.discount')}>
                 <option value="PERCENT">%</option>
                 <option value="AMOUNT">{t('common.bhd')}</option>
               </select>
               <input
-                className="w-full rounded-r-lg border border-slate-300 px-2 text-xs"
+                className="w-full rounded-e-lg border border-slate-300 px-2 text-xs"
                 inputMode="decimal"
                 placeholder={t('pos.discountShort')}
                 value={discountValue}
@@ -558,7 +558,7 @@ export default function PosPage() {
                       {item.unit === 'SQM' && available ? `/${t('pos.perSqm')}` : ''}
                     </span>
                   )}
-                  {qty > 0 && <span className="absolute right-1.5 top-1.5 grid min-w-6 place-items-center rounded-full bg-brand-600 px-1.5 text-xs font-bold text-white shadow">{qty}</span>}
+                  {qty > 0 && <span className="absolute end-1.5 top-1.5 grid min-w-6 place-items-center rounded-full bg-brand-600 px-1.5 text-xs font-bold text-white shadow">{qty}</span>}
                 </button>
               );
             })}
@@ -567,7 +567,7 @@ export default function PosPage() {
       </div>
 
       {/* Right: cart */}
-      <aside className={clsx('min-h-0 border-slate-200 bg-white lg:flex lg:w-[400px] lg:shrink-0 lg:border-l xl:w-[440px]', mobileCart ? 'flex flex-1 flex-col' : 'hidden')}>{cartPanel}</aside>
+      <aside className={clsx('min-h-0 border-slate-200 bg-white lg:flex lg:w-[400px] lg:shrink-0 lg:border-s xl:w-[440px]', mobileCart ? 'flex flex-1 flex-col' : 'hidden')}>{cartPanel}</aside>
 
       {/* Mobile summary bar */}
       {!mobileCart && lines.length > 0 && (
@@ -605,7 +605,7 @@ export default function PosPage() {
                   addItem(choose, s.id);
                   setChoose(null);
                 }}
-                className="flex items-center gap-3 rounded-xl border-2 border-slate-200 p-3 text-left hover:border-brand-400 hover:bg-brand-50"
+                className="flex items-center gap-3 rounded-xl border-2 border-slate-200 p-3 text-start hover:border-brand-400 hover:bg-brand-50"
               >
                 <ServiceIcon iconKey={s.iconKey} alt="" className="size-10" />
                 <div>

@@ -188,7 +188,7 @@ function SignupForm() {
                 type="button"
                 key={tp.key}
                 onClick={() => setTemplate(tp.key)}
-                className={clsx('rounded-xl border p-3 text-left transition', template === tp.key ? 'border-brand-500 bg-brand-50 ring-2 ring-brand-200' : 'border-slate-200 hover:bg-slate-50')}
+                className={clsx('rounded-xl border p-3 text-start transition', template === tp.key ? 'border-brand-500 bg-brand-50 ring-2 ring-brand-200' : 'border-slate-200 hover:bg-slate-50')}
               >
                 <div className="text-sm font-semibold">{tp.name}</div>
                 <div className="text-xs text-slate-500">{t('signup.items', { count: tp.items })}</div>

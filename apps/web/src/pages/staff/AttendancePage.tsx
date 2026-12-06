@@ -72,7 +72,7 @@ export default function AttendancePage() {
           <table className="min-w-full text-xs">
             <thead>
               <tr>
-                <th className="sticky left-0 z-10 border-b border-slate-200 bg-slate-50 px-3 py-2 text-left font-semibold">{t('staff.name')}</th>
+                <th className="sticky start-0 z-10 border-b border-slate-200 bg-slate-50 px-3 py-2 text-start font-semibold">{t('staff.name')}</th>
                 {d.days.map((day: any) => (
                   <th key={day.date} className={clsx('border-b border-slate-200 px-0.5 py-2 text-center font-medium', day.weekday === 5 ? 'bg-slate-100 text-slate-500' : 'bg-slate-50')}>
                     {day.date.slice(8)}
@@ -86,7 +86,7 @@ export default function AttendancePage() {
                 let present = 0;
                 return (
                   <tr key={emp.id}>
-                    <td className="sticky left-0 z-10 whitespace-nowrap border-b border-slate-100 bg-white px-3 py-1.5 font-medium bidi">{emp.name}</td>
+                    <td className="sticky start-0 z-10 whitespace-nowrap border-b border-slate-100 bg-white px-3 py-1.5 font-medium bidi">{emp.name}</td>
                     {d.days.map((day: any) => {
                       const r = rec(emp.id, day.date);
                       const status = r?.status ?? (onLeave(emp.id, day.date) ? 'LEAVE' : null);

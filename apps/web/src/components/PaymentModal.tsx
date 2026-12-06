@@ -120,7 +120,7 @@ export function PaymentModal({
           <div className="text-xs uppercase tracking-wide text-slate-300">{t('payment.due')}</div>
           <div className="text-3xl font-bold tabular-nums">BHD {money(due)}</div>
         </div>
-        <div className="text-right">
+        <div className="text-end">
           <div className="text-xs uppercase tracking-wide text-slate-300">{t('payment.remaining')}</div>
           <div className={clsx('text-xl font-semibold tabular-nums', remaining > 0 ? 'text-amber-300' : 'text-emerald-300')}>{money(remaining)}</div>
         </div>
