@@ -12,7 +12,7 @@ import { useToast } from '../../components/toast';
 
 /** Price list: item types (with pictures) × service types, normal and express prices. */
 export default function PriceListSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { can, readOnly } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
@@ -68,7 +68,7 @@ export default function PriceListSettings() {
                     <th key={s.id} className="text-center">
                       <div className="flex flex-col items-center gap-1">
                         <ServiceIcon iconKey={s.iconKey} alt="" className="size-6" />
-                        <span className={clsx(!s.isActive && 'line-through opacity-50')}>{s.name}</span>
+                        <span className={clsx(!s.isActive && 'line-through opacity-50')}>{(i18n.language === 'ar' && s.nameAr) || s.name}</span>
                       </div>
                     </th>
                   ))}
@@ -227,8 +227,8 @@ function PriceCell({ price, express, onSave, disabled }: { price: number | null;
   };
   return (
     <div className="space-y-1">
-      <input className="h-8 w-24 rounded-md border border-slate-300 px-2 text-right text-sm tabular-nums disabled:bg-slate-50" inputMode="decimal" placeholder="—" disabled={disabled} value={p} onChange={(e) => setP(e.target.value.replace(/[^\d.]/g, ''))} onBlur={commit} aria-label={t('settings.price')} />
-      <input className="h-7 w-24 rounded-md border border-dashed border-violet-300 px-2 text-right text-xs tabular-nums text-violet-700 placeholder:text-violet-300 disabled:bg-slate-50" inputMode="decimal" placeholder={t('settings.expressPrice')} disabled={disabled || p === ''} value={x} onChange={(e) => setX(e.target.value.replace(/[^\d.]/g, ''))} onBlur={commit} aria-label={t('settings.expressPrice')} />
+      <input className="h-8 w-24 rounded-md border border-slate-300 px-2 text-end text-sm tabular-nums disabled:bg-slate-50" inputMode="decimal" placeholder="—" disabled={disabled} value={p} onChange={(e) => setP(e.target.value.replace(/[^\d.]/g, ''))} onBlur={commit} aria-label={t('settings.price')} />
+      <input className="h-7 w-24 rounded-md border border-dashed border-violet-300 px-2 text-end text-xs tabular-nums text-violet-700 placeholder:text-violet-300 disabled:bg-slate-50" inputMode="decimal" placeholder={t('settings.expressPrice')} disabled={disabled || p === ''} value={x} onChange={(e) => setX(e.target.value.replace(/[^\d.]/g, ''))} onBlur={commit} aria-label={t('settings.expressPrice')} />
     </div>
   );
 }

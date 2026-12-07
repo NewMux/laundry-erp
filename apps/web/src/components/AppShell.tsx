@@ -3,11 +3,12 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { Bell, Clock, KeyRound, LogOut, Menu, ShieldAlert, UserRound, Users, WifiOff, X, Lock } from 'lucide-react';
+import { Bell, Clock, KeyRound, Languages, LogOut, Menu, ShieldAlert, UserRound, Users, WifiOff, X, Lock } from 'lucide-react';
 import { parseScan } from '@laundry/shared';
 import { api } from '../lib/api';
-import { useAuth } from '../lib/auth';
-import { dateTime } from '../lib/format';
+import { currentLang } from '../i18n';
+import { useAuth, useSwitchLanguage } from '../lib/auth';
+import { builtInName, dateTime } from '../lib/format';
 import { feedback, useBarcodeScanner, useOnline } from '../lib/hooks';
 import { NAV, allowed } from '../lib/nav';
 import { CurbsideBanner } from './curbside';
@@ -95,7 +96,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex h-full">
-      <aside className="no-print hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
+      <aside className="no-print hidden w-60 shrink-0 flex-col border-e border-slate-200 bg-white lg:flex">
         <div className="border-b border-slate-100 p-3">
           <Logo name={me?.tenant?.name ?? ''} />
         </div>
@@ -105,7 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {drawer && (
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setDrawer(false)}>
           <div className="absolute inset-0 bg-slate-900/40" />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <aside className="absolute inset-y-0 start-0 flex w-72 max-w-[85%] flex-col bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-slate-100 p-3">
               <Logo name={me?.tenant?.name ?? ''} />
               <button className="p-2" onClick={() => setDrawer(false)} aria-label={t('common.close')}>
@@ -250,7 +251,7 @@ function AlertsBell() {
     <>
       <button className="relative rounded-lg p-2 hover:bg-slate-100" onClick={() => setOpen(true)} aria-label={t('shell.alerts')}>
         <Bell className="size-5 text-slate-600" />
-        {total > 0 && <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">{total}</span>}
+        {total > 0 && <span className="absolute end-1 top-1 grid min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">{total}</span>}
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={t('shell.alerts')}>
         {total + c.express + c.onHold === 0 ? (
@@ -271,6 +272,8 @@ function AlertsBell() {
 function UserMenu() {
   const { t } = useTranslation();
   const { me } = useAuth();
+  const switchLanguage = useSwitchLanguage();
+  const otherLang = currentLang() === 'ar' ? 'en' : 'ar';
   const qc = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
@@ -307,18 +310,18 @@ function UserMenu() {
         <div className="grid size-8 place-items-center rounded-full bg-slate-200 text-slate-700">
           <UserRound className="size-4" />
         </div>
-        <div className="hidden text-left md:block">
+        <div className="hidden text-start md:block">
           <div className="max-w-[160px] truncate text-sm font-semibold leading-tight bidi">{me?.user?.name}</div>
-          <div className="text-[11px] leading-tight text-slate-500">{me?.role?.name}</div>
+          <div className="text-[11px] leading-tight text-slate-500">{builtInName(t, 'roles', me?.role?.name)}</div>
         </div>
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 z-50 mt-1 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+          <div className="absolute end-0 z-50 mt-1 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
             <div className="border-b border-slate-100 px-3 py-2 md:hidden">
               <div className="truncate text-sm font-semibold bidi">{me?.user?.name}</div>
-              <div className="text-xs text-slate-500">{me?.role?.name}</div>
+              <div className="text-xs text-slate-500">{builtInName(t, 'roles', me?.role?.name)}</div>
             </div>
             {!me?.supportMode && (
               <>
@@ -333,6 +336,10 @@ function UserMenu() {
                 </MenuItem>
               </>
             )}
+            {/* The other language, named in itself, so it can be found from either. */}
+            <MenuItem icon={<Languages className="size-4" />} onClick={() => { setOpen(false); void switchLanguage(otherLang); }}>
+              <span lang={otherLang}>{t(`shell.languages.${otherLang}`)}</span>
+            </MenuItem>
             <MenuItem icon={<LogOut className="size-4" />} onClick={logout}>
               {t('shell.logout')}
             </MenuItem>
@@ -372,7 +379,7 @@ function UserMenu() {
 
 function MenuItem({ icon, children, onClick }: { icon: ReactNode; children: ReactNode; onClick: () => void }) {
   return (
-    <button className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50" onClick={onClick}>
+    <button className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-slate-700 hover:bg-slate-50" onClick={onClick}>
       {icon}
       {children}
     </button>

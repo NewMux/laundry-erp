@@ -35,6 +35,21 @@ export function subscriptionInfo(t: Pick<Tenant, 'status' | 'trialEndsAt' | 'cur
   return { state: t.status, readOnly: false, endsAt, daysLeft, showBanner: daysLeft <= 7 };
 }
 
+/**
+ * `from` plus whole calendar months, for a paid subscription period. The day is kept where the target
+ * month has it and clamped to its last day otherwise (Jan 31 + 1 → Feb 28/29, not Mar 3), so a paid
+ * month never quietly turns into a month and three days, and renewals don't drift. UTC throughout, so
+ * the result doesn't depend on the server's time zone.
+ */
+export function addSubscriptionMonths(from: Date, months: number): Date {
+  const y = from.getUTCFullYear();
+  const m = from.getUTCMonth() + months;
+  const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const end = new Date(from);
+  end.setUTCFullYear(y, m, Math.min(from.getUTCDate(), lastDay));
+  return end;
+}
+
 export function maxUsersFor(t: Pick<Tenant, 'maxUsersOverride'>, plan: Pick<Plan, 'maxUsers'> | null | undefined): number {
   return t.maxUsersOverride ?? plan?.maxUsers ?? 3;
 }

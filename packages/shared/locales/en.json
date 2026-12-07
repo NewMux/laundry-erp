@@ -34,7 +34,8 @@
     "bonusAdded": "Bonus credit",
     "newBalance": "New balance",
     "customerCopy": "Customer copy",
-    "shopCopy": "Shop copy"
+    "shopCopy": "Shop copy",
+    "area": "{{area}} m²"
   },
   "paymentMethod": {
     "CASH": "Cash",
@@ -197,7 +198,12 @@
     "supportMode": "You are in Ghassla support mode for this shop.",
     "exitSupport": "Exit support",
     "offline": "You are offline. Changes will fail until the connection is back.",
-    "installApp": "Install app"
+    "installApp": "Install app",
+    "language": "Language",
+    "languages": {
+      "en": "English",
+      "ar": "العربية"
+    }
   },
   "auth": {
     "signIn": "Sign in",
@@ -252,6 +258,7 @@
     "crNumber": "CR number",
     "vatNumber": "VAT account number",
     "vatRate": "VAT rate (%)",
+    "currency": "Currency",
     "address": "Address",
     "phone": "Phone",
     "email": "Email",
@@ -395,6 +402,7 @@
     "orderNo": "Order #",
     "customer": "Customer",
     "pieces": "Pieces",
+    "pieceCount": "{{count}} pcs",
     "total": "Total",
     "paid": "Paid",
     "due": "Due",
@@ -982,13 +990,24 @@
     "exportAll": "Export all data (Excel)",
     "exportHint": "Download every record of your shop: customers, orders, payments, expenses, staff and more.",
     "customerApp": "Customer app",
-    "nameAr": "Arabic name (app)",
+    "nameAr": "Arabic name",
     "shopNameAr": "Shop name in Arabic",
     "shopNameArHint": "Shown to customers who use the app in Arabic.",
     "packageGarments": "What it covers",
     "addGarment": "Add another item",
     "removeGarment": "Remove",
-    "packageGarmentsHint": "Add more than one item to sell them together, e.g. 10 thobes + 10 shirts. Each is counted separately."
+    "packageGarmentsHint": "Add more than one item to sell them together, e.g. 10 thobes + 10 shirts. Each is counted separately.",
+    "languageCurrency": "Language & currency",
+    "currency": "Currency",
+    "currencyHint": "Every amount in the shop is in this currency. It sets the country for phone numbers too.",
+    "currencyLocked": "The currency can no longer change: the shop already has orders or payments.",
+    "documentLanguage": "Receipts and documents",
+    "documentLanguageHint": "Language of receipts, tags, invoices, statements and WhatsApp messages for customers. Each user picks their own screen language from the menu.",
+    "documentLanguages": {
+      "en": "English",
+      "ar": "Arabic",
+      "both": "English and Arabic"
+    }
   },
   "admin": {
     "title": "Ghassla platform",
@@ -1165,10 +1184,16 @@
     "role.permissions_reset": "Permissions reset",
     "settings.shop_changed": "Shop details changed",
     "settings.pricing_changed": "VAT / express settings changed",
+    "settings.currency_changed": "Currency changed",
     "settings.support_access_granted": "Support access granted",
     "settings.support_access_revoked": "Support access revoked",
     "data.exported": "All data exported",
+    "auth.password_reset": "Password reset",
+    "order.app_received": "App order received at counter",
+    "settings.customer_app": "Customer app switched on/off",
     "platform.tenant_updated": "Subscription updated by Ghassla",
+    "platform.tenant_renewed": "Subscription renewed by Ghassla",
+    "platform.owner_reset_link": "Password reset link issued by Ghassla",
     "platform.support_session": "Ghassla support session"
   },
   "rpt": {
@@ -1312,7 +1337,7 @@
     "billTo": "Bill to",
     "walkIn": "Walk-in customer",
     "summary": "Summary",
-    "currency": "Currency: BHD",
+    "currency": "Currency: {{currency}}",
     "vatRate": "VAT rate: {{rate}}%",
     "pricesIncludeVat": "(prices include VAT)",
     "status": "Status",
@@ -1326,18 +1351,18 @@
     "expressSurcharge": "Express surcharge",
     "taxable": "Taxable amount (excl. VAT)",
     "vat": "VAT {{rate}}%",
-    "totalBhd": "Total (BHD)",
+    "totalCurrency": "Total ({{currency}})",
     "paid": "Paid",
     "balanceDue": "Balance due",
     "payments": "Payments",
     "date": "Date",
     "method": "Method",
-    "amountBhd": "Amount (BHD)",
+    "amountCurrency": "Amount ({{currency}})",
     "bankDetails": "Bank details",
     "period": "Period: {{from}} – {{to}}",
     "issued": "Issued: {{date}}",
     "customer": "Customer",
-    "creditLimit": "Credit limit: BHD {{amount}}",
+    "creditLimit": "Credit limit: {{amount}}",
     "opening": "Opening {{label}}",
     "closing": "Closing {{label}}",
     "openingBalance": "Opening balance",
@@ -1359,7 +1384,7 @@
     "totalEarnings": "Total earnings",
     "totalDeductions": "Total deductions",
     "advance": "Advance",
-    "netPay": "Net pay (BHD)",
+    "netPay": "Net pay ({{currency}})",
     "employer": "Employer",
     "employeeSignature": "Employee signature",
     "generated": "Generated {{date}}",
@@ -1463,12 +1488,12 @@
     "curbside": "Customers can wait in their car (“I’m outside”)",
     "curbsideHint": "When an order is ready, customers tap I’m outside in the app and give their car number. They show under App orders → Outside and in a banner on every page; bring the order out and hand it over as usual.",
     "pickup": "Driver pickup",
-    "pickupFee": "Pickup fee (BHD)",
+    "pickupFee": "Pickup fee ({{currency}})",
     "delivery": "Driver delivery",
-    "deliveryFee": "Delivery fee (BHD)",
-    "roundTrip": "Pickup + delivery together (BHD)",
+    "deliveryFee": "Delivery fee ({{currency}})",
+    "roundTrip": "Pickup + delivery together ({{currency}})",
     "roundTripHint": "Optional. Charged instead of both fees when a customer books both.",
-    "freeAbove": "Free above (BHD)",
+    "freeAbove": "Free above ({{currency}})",
     "freeAboveHint": "Optional. No driver fee once the order (before VAT) reaches this.",
     "needBoth": "Without counter service, both pickup and delivery must be on.",
     "windows": "Driver time windows",
@@ -1484,5 +1509,20 @@
     "payCard": "Card at the counter or on delivery",
     "payCash": "Cash at the counter or on delivery",
     "paymentsHint": "Online card payment and online top-up need a payment gateway, which is not connected yet."
+  },
+  "roles": {
+    "Owner": "Owner",
+    "Manager": "Manager",
+    "Cashier": "Cashier",
+    "Worker": "Worker"
+  },
+  "categories": {
+    "Men": "Men",
+    "Women": "Women",
+    "Casual": "Casual",
+    "Formal": "Formal",
+    "Kids": "Kids",
+    "Work": "Work",
+    "Household": "Household"
   }
 }

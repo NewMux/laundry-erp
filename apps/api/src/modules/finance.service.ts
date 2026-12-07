@@ -91,18 +91,35 @@ export function advanceRecurring(date: string, freq: 'WEEKLY' | 'MONTHLY' | 'YEA
   return `${month}-${String(Math.min(anchorDay, lastDay)).padStart(2, '0')}`;
 }
 
-/** Create expenses for recurring templates that are due (e.g. monthly rent). */
+/**
+ * Create expenses for recurring templates that are due (e.g. monthly rent).
+ *
+ * Safe to run concurrently (a cron delivered twice, two deployments, a manual run during the hourly
+ * one): each template is claimed by moving its `nextDate` on from the value this run read, and only
+ * the run whose claim succeeds books the expenses. A second run blocks on the row until the first
+ * commits, then finds `nextDate` already moved and books nothing.
+ */
 export async function generateRecurringExpenses(db: TenantDb, ctx: Ctx, today = bhDate()): Promise<number> {
   const due = await db.recurringExpense.findMany({ where: { isActive: true, nextDate: { lte: today } } });
   let created = 0;
   for (const r of due) {
-    await db.$transaction(async (tx) => {
+    created += await db.$transaction(async (tx) => {
+      const dates: string[] = [];
       let next = r.nextDate;
-      const anchor = r.anchorDay;
       let guard = 0;
       while (next <= today && (!r.endDate || next <= r.endDate) && guard++ < 60) {
-        const closed = await tx.cashClosing.findFirst({ where: { businessDate: next } });
-        const date = closed ? await currentBusinessDate(tx) : next;
+        dates.push(next);
+        next = advanceRecurring(next, r.frequency, r.anchorDay);
+      }
+      const ended = !!r.endDate && next > r.endDate;
+      const claim = await tx.recurringExpense.updateMany({
+        where: { id: r.id, isActive: true, nextDate: r.nextDate },
+        data: { nextDate: next, isActive: !ended },
+      });
+      if (claim.count === 0) return 0; // another run got here first
+      for (const occurrence of dates) {
+        const closed = await tx.cashClosing.findFirst({ where: { businessDate: occurrence } });
+        const date = closed ? await currentBusinessDate(tx) : occurrence;
         await tx.expense.create({
           data: {
             tenantId: ctx.tenantId,
@@ -116,11 +133,8 @@ export async function generateRecurringExpenses(db: TenantDb, ctx: Ctx, today = 
             createdByName: 'System',
           },
         });
-        created++;
-        next = advanceRecurring(next, r.frequency, anchor);
       }
-      const ended = !!r.endDate && next > r.endDate;
-      await tx.recurringExpense.update({ where: { id: r.id }, data: { nextDate: next, isActive: !ended } });
+      return dates.length;
     });
   }
   return created;

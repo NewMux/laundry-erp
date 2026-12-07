@@ -22,7 +22,8 @@ let serverlessChromium = false;
 
 const isServerless = () => !!(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 
-function chromiumPath(): string | undefined {
+/** CHROMIUM_PATH or a system Chromium; undefined means Playwright's own (or, serverless, @sparticuz's). */
+export function chromiumPath(): string | undefined {
   const fromEnv = process.env.CHROMIUM_PATH;
   if (fromEnv) return fromEnv;
   for (const p of ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome']) {

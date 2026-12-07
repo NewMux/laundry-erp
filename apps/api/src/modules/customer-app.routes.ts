@@ -7,7 +7,7 @@ import { AppError } from '../lib/errors';
 import { readFile } from '../lib/files';
 import { isExpoPushToken } from '../lib/push';
 import { parse } from '../lib/validate';
-import { ORDER_INCLUDE, addressDto, creditPackageDto, fils, itemLooks, laundryDto, orderDto, packageDto, transactionDto } from './customer-app.dto';
+import { ORDER_INCLUDE, addressDto, creditPackageDto, itemLooks, laundryDto, minorUnits, orderDto, packageDto, transactionDto } from './customer-app.dto';
 import {
   announceArrival,
   assertWritable,
@@ -51,14 +51,16 @@ export default async function customerAppRoutes(app: FastifyInstance) {
       m.db.customerPackage.findMany({ where: { customerId: m.customer.id }, orderBy: { createdAt: 'desc' } }),
       m.db.customerAddress.findMany({ where: { customerId: m.customer.id }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] }),
     ]);
+    const currency = m.settings.currency;
+    const minor = minorUnits(currency);
     return {
       laundryId: m.tenant.id,
       customerId: customer.id,
-      walletBalance: fils(customer.walletPaid) + fils(customer.walletBonus),
-      walletBonus: fils(customer.walletBonus),
-      packages: packages.filter((p) => p.kind === 'ITEMS').map(packageDto),
+      walletBalance: minor(customer.walletPaid) + minor(customer.walletBonus),
+      walletBonus: minor(customer.walletBonus),
+      packages: packages.filter((p) => p.kind === 'ITEMS').map((p) => packageDto(p, currency)),
       // Older apps ignore this; their balance already includes the credit.
-      creditPackages: packages.filter((p) => p.kind === 'CREDIT').map((p) => creditPackageDto(p)),
+      creditPackages: packages.filter((p) => p.kind === 'CREDIT').map((p) => creditPackageDto(p, currency)),
       addresses: addresses.map(addressDto),
     };
   }
@@ -68,7 +70,7 @@ export default async function customerAppRoutes(app: FastifyInstance) {
     const draft = o ? null : await m.db.order.findFirst({ where: { id: orderId, customerId: m.customer.id, source: 'APP' }, include: ORDER_INCLUDE });
     const found = o ?? draft;
     if (!found) throw new AppError(404, 'not_found', 'Order not found');
-    return orderDto(found, found.payments, await itemLooks(m.db, [found]));
+    return orderDto(found, found.payments, await itemLooks(m.db, [found]), m.settings.currency);
   }
 
   // ── Public ──────────────────────────────────────────────
@@ -199,7 +201,7 @@ export default async function customerAppRoutes(app: FastifyInstance) {
     ]);
     const pay = new Map(payments.map((p) => [p.id, p]));
     const nos = new Map(orders.map((o) => [o.id, o.orderNo]));
-    return txns.map((t) => transactionDto(t, t.paymentId ? pay.get(t.paymentId) : undefined, t.orderId ? nos.get(t.orderId) : null));
+    return txns.map((t) => transactionDto(t, t.paymentId ? pay.get(t.paymentId) : undefined, t.orderId ? nos.get(t.orderId) : null, m.settings.currency));
   });
 
   // Online top-ups need a payment gateway, which isn't connected: top up at the counter.
@@ -235,7 +237,7 @@ export default async function customerAppRoutes(app: FastifyInstance) {
       take: 200,
     });
     const looks = await itemLooks(m.db, orders);
-    return orders.map((o) => orderDto(o, o.payments, looks));
+    return orders.map((o) => orderDto(o, o.payments, looks, m.settings.currency));
   });
 
   app.get('/laundries/:id/orders/:orderId', async (req) => {

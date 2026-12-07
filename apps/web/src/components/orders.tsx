@@ -26,7 +26,7 @@ export interface OrderSummary {
   deliveredAt?: string | null;
   createdByName?: string | null;
   customer: { id: string; name: string; mobile?: string } | null;
-  items?: { itemName: string; quantity: number }[];
+  items?: { itemName: string; itemNameAr?: string | null; quantity: number }[];
 }
 
 export function isOverdue(o: Pick<OrderSummary, 'status' | 'expectedAt'>) {
@@ -70,7 +70,9 @@ export function OrderFlags({ o }: { o: OrderSummary }) {
 
 /** Compact order card used on the board and on phones. */
 export function OrderCard({ o, compact, action }: { o: OrderSummary; compact?: boolean; action?: React.ReactNode }) {
+  const { t, i18n } = useTranslation();
   const { hasCap } = useAuth();
+  const itemName = (i: { itemName: string; itemNameAr?: string | null }) => (i18n.language === 'ar' && i.itemNameAr) || i.itemName;
   return (
     <div className={clsx('rounded-xl border bg-white p-3 shadow-sm', isOverdue(o) ? 'border-rose-300' : o.express ? 'border-violet-300' : 'border-slate-200')}>
       <div className="flex items-start justify-between gap-2">
@@ -80,9 +82,9 @@ export function OrderCard({ o, compact, action }: { o: OrderSummary; compact?: b
         <div className="flex items-center gap-1">{action}</div>
       </div>
       <div className="truncate text-sm font-medium text-slate-700 bidi">{o.customer?.name ?? '—'}</div>
-      {!compact && o.items && <div className="mt-1 line-clamp-2 text-xs text-slate-500">{o.items.map((i) => `${i.quantity}× ${i.itemName}`).join(', ')}</div>}
+      {!compact && o.items && <div className="mt-1 line-clamp-2 text-xs text-slate-500">{o.items.map((i) => `${i.quantity}× ${itemName(i)}`).join(i18n.language === 'ar' ? '، ' : ', ')}</div>}
       <div className="mt-2 flex flex-wrap items-center gap-1 text-xs text-slate-500">
-        <span>{o.pieceCount} pcs</span>
+        <span>{t('orders.pieceCount', { count: o.pieceCount })}</span>
         <span>·</span>
         <span>{dateTime(o.expectedAt)}</span>
         {hasCap('viewPrices') && o.balanceDue !== undefined && o.balanceDue > 0 && <span className="font-semibold text-rose-600">· {money(o.balanceDue)}</span>}

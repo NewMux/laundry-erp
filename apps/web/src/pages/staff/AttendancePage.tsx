@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { addMonths, bhDate, bhTime } from '@laundry/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { date } from '../../lib/format';
+import { date, forward } from '../../lib/format';
 import { Button, Field, Input, Loading, Modal, PageHeader, Select } from '../../components/ui';
 import { useToast } from '../../components/toast';
 
@@ -48,11 +48,11 @@ export default function AttendancePage() {
         actions={
           <div className="flex items-center gap-1">
             <Button variant="secondary" size="sm" onClick={() => setMonth(addMonths(month, -1))} aria-label="prev">
-              <ChevronLeft className="size-4" />
+              <ChevronLeft className="size-4 rtl:-scale-x-100" />
             </Button>
             <Input type="month" className="w-40" value={month} onChange={(e) => setMonth(e.target.value)} />
             <Button variant="secondary" size="sm" onClick={() => setMonth(addMonths(month, 1))} aria-label="next">
-              <ChevronRight className="size-4" />
+              <ChevronRight className="size-4 rtl:-scale-x-100" />
             </Button>
           </div>
         }
@@ -72,7 +72,7 @@ export default function AttendancePage() {
           <table className="min-w-full text-xs">
             <thead>
               <tr>
-                <th className="sticky left-0 z-10 border-b border-slate-200 bg-slate-50 px-3 py-2 text-left font-semibold">{t('staff.name')}</th>
+                <th className="sticky start-0 z-10 border-b border-slate-200 bg-slate-50 px-3 py-2 text-start font-semibold">{t('staff.name')}</th>
                 {d.days.map((day: any) => (
                   <th key={day.date} className={clsx('border-b border-slate-200 px-0.5 py-2 text-center font-medium', day.weekday === 5 ? 'bg-slate-100 text-slate-500' : 'bg-slate-50')}>
                     {day.date.slice(8)}
@@ -86,12 +86,12 @@ export default function AttendancePage() {
                 let present = 0;
                 return (
                   <tr key={emp.id}>
-                    <td className="sticky left-0 z-10 whitespace-nowrap border-b border-slate-100 bg-white px-3 py-1.5 font-medium bidi">{emp.name}</td>
+                    <td className="sticky start-0 z-10 whitespace-nowrap border-b border-slate-100 bg-white px-3 py-1.5 font-medium bidi">{emp.name}</td>
                     {d.days.map((day: any) => {
                       const r = rec(emp.id, day.date);
                       const status = r?.status ?? (onLeave(emp.id, day.date) ? 'LEAVE' : null);
                       if (status === 'PRESENT') present++;
-                      const title = r ? `${r.checkIn ? bhTime(new Date(r.checkIn)) : '--'} → ${r.checkOut ? bhTime(new Date(r.checkOut)) : '--'}${r.note ? ` · ${r.note}` : ''}` : '';
+                      const title = r ? `${r.checkIn ? bhTime(new Date(r.checkIn)) : '--'} ${forward()} ${r.checkOut ? bhTime(new Date(r.checkOut)) : '--'}${r.note ? ` · ${r.note}` : ''}` : '';
                       return (
                         <td key={day.date} className="border-b border-slate-100 p-0.5 text-center">
                           <button

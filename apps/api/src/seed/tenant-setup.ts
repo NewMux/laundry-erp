@@ -1,17 +1,21 @@
 import type { PrismaClient } from '@prisma/client';
 import {
+  DEFAULT_CURRENCY,
   DEFAULT_EXPENSE_CATEGORIES,
   DEFAULT_ROLE_PERMISSIONS,
   DEFAULT_WORKING_HOURS,
   ROLE_KEYS,
   SALARIES_CATEGORY,
+  currencyInfo,
   tenantSettingsSchema,
+  type CurrencyCode,
+  type DocLanguage,
   type WorkingHours,
 } from '@laundry/shared';
 import { adminPasswordProblem } from '../config';
 import { hashPassword } from '../lib/crypto';
 import { tenantDb } from '../lib/tenant-db';
-import { DEFAULT_PACKAGES, DEFAULT_PLANS, PRICE_TEMPLATES, SERVICES, TRIAL_DAYS, type PriceTemplateKey } from './templates';
+import { DEFAULT_PLANS, PRICE_TEMPLATES, SERVICES, TRIAL_DAYS, defaultPackages, templatePrice, type PriceTemplateKey } from './templates';
 
 const ROLE_NAMES: Record<string, string> = { OWNER: 'Owner', MANAGER: 'Manager', CASHIER: 'Cashier', WORKER: 'Worker' };
 
@@ -57,6 +61,11 @@ export interface CreateTenantInput {
   planCode?: string;
   trialDays?: number;
   owner: { name: string; username: string; email?: string | null; password: string; pin?: string | null };
+  /** The shop's currency (BHD by default): also sets the VAT rate to its country's standard rate. */
+  currency?: CurrencyCode;
+  /** Language of the shop's receipts and documents (English by default). */
+  documentLanguage?: DocLanguage;
+  /** Further settings; these win over the defaults above (e.g. a VAT rate typed at signup). */
   settings?: Record<string, unknown>;
 }
 
@@ -64,7 +73,13 @@ export interface CreateTenantInput {
 export async function createTenant(prisma: PrismaClient, input: CreateTenantInput) {
   const plan = await prisma.plan.findUnique({ where: { code: input.planCode ?? 'business' } });
   const trialDays = input.trialDays ?? TRIAL_DAYS;
-  const settings = tenantSettingsSchema.parse(input.settings ?? {});
+  const currency = input.currency ?? DEFAULT_CURRENCY;
+  const settings = tenantSettingsSchema.parse({
+    currency,
+    vatRate: currencyInfo(currency).country.vatRate,
+    ...(input.documentLanguage ? { documentLanguage: input.documentLanguage } : {}),
+    ...(input.settings ?? {}),
+  });
 
   const tenant = await prisma.tenant.create({
     data: {
@@ -108,11 +123,16 @@ export async function createTenant(prisma: PrismaClient, input: CreateTenantInpu
     data: DEFAULT_EXPENSE_CATEGORIES.map((name, i) => ({ tenantId: tenant.id, name, isSystem: name === SALARIES_CATEGORY, sortOrder: i })),
   });
 
-  await applyPriceTemplate(prisma, tenant.id, input.template ?? 'standard');
+  await applyPriceTemplate(prisma, tenant.id, input.template ?? 'standard', settings.currency, settings.documentLanguage === 'ar');
   return { tenant, owner, roles };
 }
 
-export async function applyPriceTemplate(prisma: PrismaClient, tenantId: string, template: PriceTemplateKey) {
+/**
+ * The starter price list: services, items with their prices, and packages. Names are stored in
+ * English and Arabic; prices and packages are in the shop's currency, and package names in Arabic
+ * for a shop whose documents are in Arabic.
+ */
+export async function applyPriceTemplate(prisma: PrismaClient, tenantId: string, template: PriceTemplateKey, currency: CurrencyCode = DEFAULT_CURRENCY, arabic = false) {
   const db = tenantDb(prisma, tenantId);
   const services: Record<string, string> = {};
   let i = 0;
@@ -121,6 +141,7 @@ export async function applyPriceTemplate(prisma: PrismaClient, tenantId: string,
       data: {
         tenantId,
         name: s.name,
+        nameAr: s.nameAr,
         iconKey: s.iconKey,
         requiresProcessing: s.requiresProcessing,
         requiresIroning: s.requiresIroning,
@@ -135,16 +156,16 @@ export async function applyPriceTemplate(prisma: PrismaClient, tenantId: string,
   let order = 0;
   for (const it of PRICE_TEMPLATES[template].items) {
     const item = await db.itemType.create({
-      data: { tenantId, name: it.name, imageKey: it.imageKey, category: it.category, unit: it.unit ?? 'PIECE', sortOrder: order++ },
+      data: { tenantId, name: it.name, nameAr: it.nameAr, imageKey: it.imageKey, category: it.category, unit: it.unit ?? 'PIECE', sortOrder: order++ },
     });
     items[it.imageKey] = item.id;
     const rows = Object.entries(it.prices)
       .filter(([, price]) => price !== null && price !== undefined)
-      .map(([key, price]) => ({ tenantId, itemTypeId: item.id, serviceTypeId: services[key], price: price as number }));
+      .map(([key, price]) => ({ tenantId, itemTypeId: item.id, serviceTypeId: services[key], price: templatePrice(price as number, currency) }));
     if (rows.length) await db.priceListEntry.createMany({ data: rows });
   }
   if (template !== 'empty') {
-    for (const p of DEFAULT_PACKAGES) {
+    for (const p of defaultPackages(currency, arabic)) {
       if (p.kind === 'ITEMS' && (!items[p.itemKey] || !services[p.serviceKey])) continue;
       await db.package.create({
         data: {

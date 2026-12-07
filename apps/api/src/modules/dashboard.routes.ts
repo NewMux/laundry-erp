@@ -8,6 +8,7 @@ import { ctxOf } from '../lib/service-context';
 import { cashSummary } from './finance.service';
 import { expiryAlerts } from './staff.routes';
 import { computeAlerts } from './tracking.routes';
+import { arabicNameMap } from '../lib/arabic-names';
 
 /** Owner dashboard: today at a glance and month-to-date performance. */
 export default async function dashboardRoutes(app: FastifyInstance) {
@@ -64,6 +65,14 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       db.order.aggregate({ where: { businessDate: { gte: from, lte: today }, orderNo: { not: null }, status: { not: 'CANCELLED' } }, _count: true, _sum: { total: true } }),
     ]);
 
+    // Order lines keep the names they were sold under; an Arabic screen shows the catalogue's Arabic name.
+    const [itemsAr, servicesAr] = await Promise.all([
+      db.itemType.findMany({ where: { name: { in: topItems.map((r) => r.itemName) } }, select: { name: true, nameAr: true } }),
+      db.serviceType.findMany({ where: { name: { in: topServices.map((r) => r.serviceName) } }, select: { name: true, nameAr: true } }),
+    ]);
+    const itemAr = arabicNameMap(itemsAr);
+    const serviceAr = arabicNameMap(servicesAr);
+
     const trend: { date: string; revenue: number; expenses: number; profit: number }[] = [];
     let revTotal = 0;
     let expTotal = 0;
@@ -104,8 +113,8 @@ export default async function dashboardRoutes(app: FastifyInstance) {
         profit: showFinance ? (revTotal - expTotal) / 1000 : null,
         newCustomers,
         trend: showFinance ? trend : trend.map((t) => ({ date: t.date, revenue: null, expenses: null, profit: null })),
-        topItems: topItems.map((r) => ({ name: r.itemName, pieces: r._sum.quantity ?? 0, amount: num(r._sum.lineTotal) })),
-        topServices: topServices.map((r) => ({ name: r.serviceName, pieces: r._sum.quantity ?? 0, amount: num(r._sum.lineTotal) })),
+        topItems: topItems.map((r) => ({ name: r.itemName, nameAr: itemAr.get(r.itemName) ?? null, pieces: r._sum.quantity ?? 0, amount: num(r._sum.lineTotal) })),
+        topServices: topServices.map((r) => ({ name: r.serviceName, nameAr: serviceAr.get(r.serviceName) ?? null, pieces: r._sum.quantity ?? 0, amount: num(r._sum.lineTotal) })),
       },
       alerts: {
         overdue: alerts.overdue.slice(0, 8),

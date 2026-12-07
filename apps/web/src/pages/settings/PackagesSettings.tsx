@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Plus, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { money } from '../../lib/format';
+import { forward, money, withCurrency } from '../../lib/format';
 import { packageLines, useCatalog } from '../../lib/catalog';
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Loading, Modal, MoneyInput, Select, Switch, Textarea } from '../../components/ui';
 
@@ -40,9 +40,9 @@ export default function PackagesSettings() {
                 <div>
                   <div className="font-semibold">{p.name}</div>
                   <div className="mt-0.5 text-sm text-slate-600">
-                    BHD {money(p.price)} →{' '}
+                    {withCurrency(p.price)} {forward()}{' '}
                     {p.kind === 'CREDIT'
-                      ? `BHD ${money(p.creditValue)}`
+                      ? withCurrency(p.creditValue)
                       : packageLines(p)
                           .map((l) => `${l.count} × ${itemName(l.itemTypeId)} · ${serviceName(l.serviceTypeId)}`)
                           .join(' + ')}

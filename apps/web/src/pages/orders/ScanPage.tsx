@@ -107,8 +107,8 @@ export default function ScanPage() {
             }}
           >
             <div className="relative">
-              <ScanLine className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
-              <Input className="h-12 pl-10 text-lg" placeholder={t('tracking.manualCode')} value={manual} onChange={(e) => setManual(e.target.value)} />
+              <ScanLine className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
+              <Input className="h-12 ps-10 text-lg" placeholder={t('tracking.manualCode')} value={manual} onChange={(e) => setManual(e.target.value)} />
             </div>
           </form>
         </div>

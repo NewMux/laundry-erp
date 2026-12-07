@@ -4,40 +4,49 @@ import {
   addBhd,
   addDays,
   bhDate,
+  currencyInfo,
   fillTemplate,
-  formatBhd,
+  formatMoney,
   fromFils,
   hasCap,
   parseSettings,
+  shopText,
   startOfDay,
   endOfDay,
   toFils,
   whatsappLink,
+  type TFn,
 } from '@laundry/shared';
-import { renderReceiptHtml } from '@laundry/shared/print';
+import { areaLabel, renderReceiptHtml } from '@laundry/shared/print';
 import { anyPerm, perm, requireTenant, scopedDb } from '../lib/context';
 import { signToken, verifyToken } from '../lib/crypto';
 import { forbidden, notFound } from '../lib/errors';
 import { num } from '../lib/prisma';
-import { t } from '../lib/t';
+import { requestLang } from '../lib/request-context';
+import { translator } from '../lib/t';
 import { parse, zDate } from '../lib/validate';
 import { renderPdf } from '../pdf/render';
-import { payslipHtml, statementHtml, taxInvoiceHtml, type InvoiceData, type StatementRow } from '../pdf/templates';
+import { payslipHtml, statementHtml, taxInvoiceHtml, type InvoiceData, type PdfShop, type StatementRow } from '../pdf/templates';
 import { buildPrintOrder, loadOrderDetail } from './orders.routes';
 import { pdfShop } from './reports.routes';
 import type { TenantDb } from '../lib/tenant-db';
+import { documentLineNames } from '../lib/arabic-names';
 
 function sendPdf(reply: FastifyReply, pdf: Buffer, filename: string, download = false) {
   reply.header('Content-Type', 'application/pdf').header('Content-Disposition', `${download ? 'attachment' : 'inline'}; filename="${filename}.pdf"`);
   return reply.send(pdf);
 }
 
-async function invoiceData(db: TenantDb, orderId: string): Promise<InvoiceData> {
+/** A document's translator: the shop's documents language unless the document asked for another. */
+const docT = (shop: PdfShop): TFn => translator(shop.language ?? 'en');
+
+export async function invoiceData(db: TenantDb, orderId: string, t: TFn, language: PdfShop['language']): Promise<InvoiceData> {
   const o = await loadOrderDetail(db, orderId);
   if (!o || o.orderNo === null) throw notFound('Order');
   const tenant = await db.order.findFirstOrThrow({ where: { id: orderId }, select: { tenant: { select: { settings: true } } } });
   const settings = parseSettings(tenant.tenant.settings);
   const full = o.customerId ? await db.customer.findFirst({ where: { id: o.customerId } }) : null;
+  const lineNames = await documentLineNames(db, o.items, language ?? 'en');
   const address = full
     ? [
         full.addrFlat && `${t('pdf.flat')} ${full.addrFlat}`,
@@ -56,15 +65,18 @@ async function invoiceData(db: TenantDb, orderId: string): Promise<InvoiceData> 
     deliveredAt: o.deliveredAt,
     status: o.status,
     customer: o.customer ? { name: o.customer.name, mobile: o.customer.mobile, email: full?.email, address, type: o.customer.type } : null,
-    items: o.items.map((it) => ({
-      lineNo: it.lineNo,
-      description: `${it.itemName} — ${it.serviceName}${it.customerPackageId ? ` (${t('pdf.package')})` : ''}${it.color ? `, ${it.color}` : ''}`,
-      quantity: it.quantity,
-      unitLabel: it.unit === 'SQM' ? `${num(it.area)} m²` : String(it.quantity),
-      unitPrice: num(it.unitPrice),
-      discount: num(it.discountAmount),
-      net: num(it.lineTotal),
-    })),
+    items: o.items.map((it) => {
+      const n = lineNames(it);
+      return {
+        lineNo: it.lineNo,
+        description: `${n.itemName} — ${n.serviceName}${it.customerPackageId ? ` (${t('pdf.package')})` : ''}${it.color ? `, ${it.color}` : ''}`,
+        quantity: it.quantity,
+        unitLabel: it.unit === 'SQM' ? areaLabel(num(it.area), language, t) : String(it.quantity),
+        unitPrice: num(it.unitPrice),
+        discount: num(it.discountAmount),
+        net: num(it.lineTotal),
+      };
+    }),
     subtotal: num(o.subtotal),
     expressSurcharge: num(o.expressSurcharge),
     discountTotal: num(o.discountTotal),
@@ -83,7 +95,7 @@ async function invoiceData(db: TenantDb, orderId: string): Promise<InvoiceData> 
 }
 
 /** Credit-account statement: invoices charged to account (debit) and payments (credit). */
-async function creditStatement(db: TenantDb, customerId: string, from: string, to: string) {
+async function creditStatement(db: TenantDb, customerId: string, from: string, to: string, t: TFn) {
   const c = await db.customer.findFirst({ where: { id: customerId } });
   if (!c) throw notFound('Customer');
   const orders = await db.order.findMany({
@@ -139,7 +151,7 @@ async function creditStatement(db: TenantDb, customerId: string, from: string, t
 }
 
 /** Prepaid balance statement: top-ups and packages (credit) and usage (debit). */
-async function walletStatement(db: TenantDb, customerId: string, from: string, to: string) {
+async function walletStatement(db: TenantDb, customerId: string, from: string, to: string, t: TFn, shop: PdfShop) {
   const c = await db.customer.findFirst({ where: { id: customerId } });
   if (!c) throw notFound('Customer');
   const start = startOfDay(from);
@@ -154,7 +166,7 @@ async function walletStatement(db: TenantDb, customerId: string, from: string, t
     return {
       date: x.createdAt,
       ref: x.orderId ? `#${orderNos.get(x.orderId) ?? ''}` : '',
-      description: `${t(`pdf.walletTypes.${x.type}`)}${x.reason && x.type !== 'ORDER_PAYMENT' ? ` — ${x.reason}` : ''}${num(x.bonusDelta) ? ` (${t('pdf.bonus', { amount: num(x.bonusDelta).toFixed(3) })})` : ''}`,
+      description: `${t(`pdf.walletTypes.${x.type}`)}${x.reason && x.type !== 'ORDER_PAYMENT' ? ` — ${x.reason}` : ''}${num(x.bonusDelta) ? ` (${t('pdf.bonus', { amount: formatMoney(num(x.bonusDelta), shop.currency, { withCurrency: false, lang: shop.language === 'ar' ? 'ar' : 'en' }) })})` : ''}`,
       debit: delta < 0 ? -delta : 0,
       credit: delta > 0 ? delta : 0,
       balance: addBhd(num(x.paidAfter), num(x.bonusAfter)),
@@ -172,8 +184,9 @@ export default async function documentsRoutes(app: FastifyInstance) {
     const a = requireTenant(req);
     if (!hasCap(a.perms, 'viewPrices')) throw forbidden();
     const { orderId } = parse(z.object({ orderId: z.string() }), req.params);
-    const d = await invoiceData(app.tdb(req), orderId);
-    const pdf = await renderPdf(taxInvoiceHtml(await pdfShop(app, a.tenant.id), d, t));
+    const shop = await pdfShop(app, a.tenant.id);
+    const d = await invoiceData(app.tdb(req), orderId, docT(shop), shop.language);
+    const pdf = await renderPdf(taxInvoiceHtml(shop, d, docT(shop)));
     return sendPdf(reply, pdf, `invoice-${d.orderNo}`);
   });
 
@@ -182,9 +195,9 @@ export default async function documentsRoutes(app: FastifyInstance) {
     const a = requireTenant(req);
     if (!hasCap(a.perms, 'viewPrices')) throw forbidden();
     const { orderId } = parse(z.object({ orderId: z.string() }), req.params);
-    const order = await buildPrintOrder(app, app.tdb(req), a.tenant.id, orderId);
     const shop = await pdfShop(app, a.tenant.id);
-    const html = renderReceiptHtml({ ...shop, logoUrl: shop.logoDataUri }, order, a.settings.receipt, t);
+    const order = await buildPrintOrder(app, app.tdb(req), a.tenant.id, orderId, shop.language);
+    const html = renderReceiptHtml({ ...shop, logoUrl: shop.logoDataUri }, order, a.settings.receipt, docT(shop));
     return sendPdf(reply, await renderPdf(html, { format: '80mm' }), `receipt-${order.orderNo}`);
   });
 
@@ -197,10 +210,10 @@ export default async function documentsRoutes(app: FastifyInstance) {
     const tenant = await app.prisma.tenant.findUnique({ where: { id: data.t } });
     if (!tenant) throw notFound('Receipt');
     const db = scopedDb(app.prisma, tenant.id);
-    const order = await buildPrintOrder(app, db, tenant.id, data.o);
     const settings = parseSettings(tenant.settings);
     const shop = await pdfShop(app, tenant.id);
-    const html = renderReceiptHtml({ ...shop, logoUrl: shop.logoDataUri }, { ...order, qrLink: null }, { ...settings.receipt, showQr: false }, t);
+    const order = await buildPrintOrder(app, db, tenant.id, data.o, shop.language);
+    const html = renderReceiptHtml({ ...shop, logoUrl: shop.logoDataUri }, { ...order, qrLink: null }, { ...settings.receipt, showQr: false }, docT(shop));
     reply.header('X-Robots-Tag', 'noindex');
     if (token.endsWith('.pdf')) return sendPdf(reply, await renderPdf(html, { format: '80mm' }), `receipt-${order.orderNo}`);
     reply.header('Content-Type', 'text/html; charset=utf-8');
@@ -224,36 +237,45 @@ export default async function documentsRoutes(app: FastifyInstance) {
   async function statementPdf(db: TenantDb, tenantId: string, customerId: string, q: z.infer<typeof stmtQuery>) {
     const { from, to } = stmtRange(q);
     const shop = await pdfShop(app, tenantId);
+    const t = docT(shop);
     if (q.type === 'wallet') {
-      const s = await walletStatement(db, customerId, from, to);
+      const s = await walletStatement(db, customerId, from, to, t, shop);
       return {
         name: s.customer.name,
         pdf: await renderPdf(
-          statementHtml(shop, { title: t('pdf.walletStatementTitle'), customer: s.customer, from, to, opening: s.opening, closing: s.closing, rows: s.rows, debitLabel: t('pdf.used'), creditLabel: t('pdf.added'), balanceLabel: t('pdf.balance') }),
+          statementHtml(
+            shop,
+            { title: t('pdf.walletStatementTitle'), customer: s.customer, from, to, opening: s.opening, closing: s.closing, rows: s.rows, debitLabel: t('pdf.used'), creditLabel: t('pdf.added'), balanceLabel: t('pdf.balance') },
+            t,
+          ),
         ),
       };
     }
-    const s = await creditStatement(db, customerId, from, to);
+    const s = await creditStatement(db, customerId, from, to, t);
     return {
       name: s.customer.name,
       pdf: await renderPdf(
-        statementHtml(shop, {
-          title: t('pdf.statementTitle'),
-          customer: s.customer,
-          from,
-          to,
-          opening: s.opening,
-          closing: s.closing,
-          rows: s.rows,
-          debitLabel: t('pdf.invoiced'),
-          creditLabel: t('pdf.paidCol'),
-          balanceLabel: t('pdf.balance'),
-          summary: [
-            { label: t('pdf.invoicedInPeriod'), value: `BHD ${formatBhd(s.invoiced, false)}` },
-            { label: t('pdf.paidInPeriod'), value: `BHD ${formatBhd(s.paid, false)}` },
-          ],
-          note: t('pdf.settleNote'),
-        }),
+        statementHtml(
+          shop,
+          {
+            title: t('pdf.statementTitle'),
+            customer: s.customer,
+            from,
+            to,
+            opening: s.opening,
+            closing: s.closing,
+            rows: s.rows,
+            debitLabel: t('pdf.invoiced'),
+            creditLabel: t('pdf.paidCol'),
+            balanceLabel: t('pdf.balance'),
+            summary: [
+              { label: t('pdf.invoicedInPeriod'), amount: s.invoiced },
+              { label: t('pdf.paidInPeriod'), amount: s.paid },
+            ],
+            note: t('pdf.settleNote'),
+          },
+          t,
+        ),
       ),
     };
   }
@@ -278,8 +300,9 @@ export default async function documentsRoutes(app: FastifyInstance) {
     if (!c) throw notFound('Customer');
     const token = signToken(secret, { t: a.tenant.id, c: customerId, k: 's', y: q.type, f: from, u: to, e: addDays(bhDate(), 30) });
     const link = `${app.config.publicUrl}/api/documents/public/statement/${token}.pdf`;
-    const text = fillTemplate(a.settings.whatsapp.statementShare, { customer: c.name, shop: a.tenant.name, link });
-    return { url: whatsappLink(c.mobile, text), link };
+    const template = shopText(a.settings.whatsapp.statementShare, 'statementShare', a.settings.documentLanguage);
+    const text = fillTemplate(template, { customer: c.name, shop: a.tenant.name, link });
+    return { url: whatsappLink(c.mobile, text, currencyInfo(a.settings.currency).country), link };
   });
 
   app.get('/public/statement/:token', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
@@ -303,11 +326,14 @@ export default async function documentsRoutes(app: FastifyInstance) {
       where: item.payrollRun.status === 'PAID' ? { payrollItemId: item.id } : { employeeId: item.employeeId, payrollItemId: null, date: { lte: `${item.payrollRun.month}-31` } },
       orderBy: { date: 'asc' },
     });
+    // A payslip is a staff document: in the language of whoever prints it.
+    const shop = await pdfShop(app, a.tenant.id, requestLang(req));
+    const t = docT(shop);
     const ded = adjustments.filter((x) => x.type === 'DEDUCTION').map((x) => ({ name: x.note || t('pdf.deductionOn', { date: x.date }), amount: num(x.amount) }));
     const leaveDed = fromFils(toFils(num(item.deductions)) - ded.reduce((s, x) => s + toFils(x.amount), 0));
     if (leaveDed > 0) ded.push({ name: t('pdf.unpaidLeave', { days: num(item.unpaidLeaveDays) }), amount: leaveDed });
     const html = payslipHtml(
-      await pdfShop(app, a.tenant.id),
+      shop,
       {
         month: item.payrollRun.month,
         employee: { name: item.employeeName, position: item.position, cpr: item.employee.cpr, nationality: item.employee.nationality, joinDate: item.employee.joinDate },
