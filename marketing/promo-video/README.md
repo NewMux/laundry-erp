@@ -9,7 +9,7 @@ Built in code with [Remotion](https://www.remotion.dev), from real footage of th
 | `out/ghassla-promo-vertical.mp4` · `-ar` | 1080×1920 | Instagram Reels, TikTok, YouTube Shorts, WhatsApp Status |
 | `out/ghassla-promo-wide.mp4` · `-ar` | 1920×1080 | YouTube, LinkedIn, the website, sales calls |
 | `out/ghassla-fastcut.mp4` · `-ar` | 1080×1920 | The fast cut (23.5 s): no narration, no sound effects, no audio track |
-| `out/ghassla-demo-ar.mp4` · `-whatsapp` | 1920×1080 · 1280×720 | The Arabic sales demo (3:47): a full walkthrough with English subtitles, to send to laundry owners |
+| `out/ghassla-demo-ar.mp4` · `-whatsapp` | 1920×1080 (63 MB) · 1280×720 (14 MB) | The Arabic sales demo (3:47): a full walkthrough with English subtitles, to send to laundry owners |
 
 The Arabic cut is the same film, made in Arabic rather than subtitled. It has its own narration, Arabic captions (Readex Pro, with the
 emphasised words in Amiri), the web app and customer app filmed in Arabic (right to left, with Arabic receipts, tags, documents
@@ -58,7 +58,8 @@ python3 scripts/demo_mix.py
 npx remotion render DemoArabic out/ghassla-demo-ar-raw.mp4 --muted --crf=14
 ```
 
-Then the deliverables, in standard range with the mix as the sound: the film, and a 720p copy small enough for WhatsApp.
+Then the deliverables, in standard range with the mix as the sound: the film (about 63 MB), and a 720p copy for WhatsApp
+(about 14 MB, under the 16 MB that older phones accept).
 
 ```bash
 ffmpeg -i out/ghassla-demo-ar-raw.mp4 -i public/demo/audio/demo-ar.wav -map 0:v -map 1:a \
