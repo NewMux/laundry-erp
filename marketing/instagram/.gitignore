@@ -1,0 +1,2 @@
+# the rendered carousel (TARGET=instagram node ../linkedin/render.mjs): it holds images from the investor deck
+out/
