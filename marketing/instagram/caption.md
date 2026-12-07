@@ -38,3 +38,18 @@ Book a demo — link in bio.
 
 #Ghassla #غسلة #Laundry #مغسلة #Bahrain #البحرين #SaudiArabia #السعودية #GCC #الخليج
 ```
+
+## Carousel in Bahraini Arabic
+
+The same eight slides in Bahraini Arabic, right to left, with the product filmed in Arabic: `carousel-ar.html`, rendered by
+`node render.mjs` to `out/ghassla-carousel-ar-01.jpg` … `-08.jpg` (1080 × 1350).
+
+```text
+هذي غسلة.
+كل شغل المغسلة في مكان واحد: الكاونتر، والعمّال، وصاحب المغسلة، والزبون.
+اسحب عشان تشوف شلون تشتغل.
+
+تبي تجرّبها؟ احجز عرض تجريبي من الرابط اللي في البايو.
+
+#غسلة #مغسلة #مغاسل #البحرين #السعودية #الخليج #Ghassla
+```

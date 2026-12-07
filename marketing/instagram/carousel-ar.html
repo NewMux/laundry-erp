@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<title>غسلة · كاروسيل إنستغرام بالبحريني</title>
+<style>
+  /* The Instagram carousel in Bahraini Arabic: the LinkedIn slides' design (marketing/linkedin/slides.html), right to
+     left, set in Readex Pro (the brand's Arabic and Latin face), with the product filmed in Arabic. 1080 × 1350 (4:5). */
+  @font-face { font-family: ReadexAr; src: url(../promo-video/public/fonts/ReadexPro-arabic-400.woff2) format('woff2'); font-weight: 400; }
+  @font-face { font-family: ReadexAr; src: url(../promo-video/public/fonts/ReadexPro-arabic-500.woff2) format('woff2'); font-weight: 500; }
+  @font-face { font-family: ReadexAr; src: url(../promo-video/public/fonts/ReadexPro-arabic-600.woff2) format('woff2'); font-weight: 600; }
+  @font-face { font-family: ReadexAr; src: url(../promo-video/public/fonts/ReadexPro-arabic-700.woff2) format('woff2'); font-weight: 700; }
+  @font-face { font-family: ReadexLa; src: url(../promo-video/public/fonts/ReadexPro-latin-400.woff2) format('woff2'); font-weight: 400; }
+  @font-face { font-family: ReadexLa; src: url(../promo-video/public/fonts/ReadexPro-latin-500.woff2) format('woff2'); font-weight: 500; }
+  @font-face { font-family: ReadexLa; src: url(../promo-video/public/fonts/ReadexPro-latin-600.woff2) format('woff2'); font-weight: 600; }
+  @font-face { font-family: ReadexLa; src: url(../promo-video/public/fonts/ReadexPro-latin-700.woff2) format('woff2'); font-weight: 700; }
+  @font-face { font-family: Ruqaa; src: url(../promo-video/public/fonts/ArefRuqaa-arabic-700.woff2) format('woff2'); font-weight: 700; }
+  @font-face { font-family: Hand; src: url(../promo-video/public/fonts/Caveat-variable.woff2) format('woff2'); font-weight: 400 700; }
+  :root {
+    --bg: #F8F7F4;
+    --ink: #17191B;
+    --body: #53585D;
+    --muted: #64686C;
+    --label: #6C7075;
+    --rule: #D7D7D3;
+    --blue: #2266BA;
+    --blue-slide: #205DB9;
+    --navy: #171D27;
+    --panel: #E6E9EE;
+    --frame: #1B2A4B;
+    --f: ReadexLa, ReadexAr, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #3a3a3a; font-family: var(--f); -webkit-font-smoothing: antialiased; }
+  .slide { position: relative; width: 1080px; height: 1350px; overflow: hidden; background: var(--bg); color: var(--ink); margin: 0 auto 48px; }
+  .slide.blue { background: var(--blue-slide); color: #fff; }
+  .slide.navy { background: var(--navy); color: #fff; }
+
+  .top { position: absolute; left: 72px; right: 72px; top: 0; height: 122px; display: flex; align-items: center; gap: 28px; border-bottom: 1px solid var(--rule); }
+  .blue .top, .navy .top { border-bottom-color: rgba(255, 255, 255, 0.22); }
+  .top .logo { height: 31px; display: block; }
+  .top .kicker { font: 600 19px/1 var(--f); }
+  .top .right { margin-inline-start: auto; font: 500 14px/1 var(--f); letter-spacing: 0.13em; color: var(--label); direction: ltr; }
+  .blue .top .right, .navy .top .right { color: rgba(255, 255, 255, 0.66); }
+
+  .foot { position: absolute; left: 72px; right: 72px; bottom: 46px; display: flex; justify-content: space-between; align-items: baseline; font: 400 17px/1.2 var(--f); color: var(--muted); }
+  .foot .n { font-weight: 500; letter-spacing: 0.1em; direction: ltr; unicode-bidi: isolate; }
+  .blue .foot, .navy .foot { color: rgba(255, 255, 255, 0.66); }
+
+  h1 { position: absolute; left: 72px; width: 936px; font: 700 96px/1.2 var(--f); text-wrap: balance; }
+  .lead { position: absolute; left: 72px; width: 900px; font: 400 31px/1.6 var(--f); color: var(--body); text-wrap: pretty; }
+  .blue .lead, .navy .lead { color: rgba(255, 255, 255, 0.88); }
+  .label { position: absolute; right: 72px; font: 600 23px/1 var(--f); color: var(--blue); }
+  .eyebrow { position: absolute; right: 72px; font: 600 19px/1 var(--f); color: rgba(255, 255, 255, 0.62); }
+
+  /* a desktop window around a screen, as in the deck */
+  .win { position: absolute; background: var(--frame); border-radius: 18px; padding: 0 7px 7px; box-shadow: 0 18px 44px rgba(18, 28, 45, 0.2); }
+  .win .bar { height: 34px; display: flex; align-items: center; gap: 8px; padding-left: 10px; direction: ltr; }
+  .win .bar i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+  .win .bar i:nth-child(1) { background: #FF5F57; }
+  .win .bar i:nth-child(2) { background: #FEBC2E; }
+  .win .bar i:nth-child(3) { background: #28C840; }
+  .win img { display: block; width: 100%; border-radius: 11px; }
+
+  /* 1 · cover */
+  .where { position: absolute; right: 72px; top: 170px; display: flex; align-items: center; gap: 14px; font: 500 26px/1 var(--f); }
+  .where i { width: 12px; height: 12px; border-radius: 50%; background: #1F65C7; display: block; }
+  .hero { position: absolute; right: 72px; left: 0; top: 742px; height: 506px; background: var(--panel); overflow: hidden; }
+
+  /* 2 · the problem: a handwritten paper order */
+  .paperbg { position: absolute; left: 72px; width: 936px; top: 566px; height: 400px; background: #EDF3FF; overflow: hidden; }
+  .paperbg > span { position: absolute; right: 30px; bottom: 24px; font: 400 20px/1.45 var(--f); color: var(--body); }
+  .ticket { position: absolute; left: 150px; top: 20px; width: 470px; height: 360px; rotate: 3deg; background: #FFFDF6;
+    filter: drop-shadow(0 16px 28px rgba(30, 40, 70, 0.16));
+    clip-path: polygon(0 3%, 4% 0, 8% 3%, 12% 0, 16% 3%, 20% 0, 24% 3%, 28% 0, 32% 3%, 36% 0, 40% 3%, 44% 0, 48% 3%, 52% 0, 56% 3%, 60% 0, 64% 3%, 68% 0, 72% 3%, 76% 0, 80% 3%, 84% 0, 88% 3%, 92% 0, 96% 3%, 100% 0,
+      100% 97%, 96% 100%, 92% 97%, 88% 100%, 84% 97%, 80% 100%, 76% 97%, 72% 100%, 68% 97%, 64% 100%, 60% 97%, 56% 100%, 52% 97%, 48% 100%, 44% 97%, 40% 100%, 36% 97%, 32% 100%, 28% 97%, 24% 100%, 20% 97%, 16% 100%, 12% 97%, 8% 100%, 4% 97%, 0 100%); }
+  .ticket .hd { position: absolute; right: 34px; left: 34px; top: 34px; display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 12px; border-bottom: 2px dashed #CFCAB9; }
+  .ticket .hd b { font: 500 17px/1 var(--f); color: #7C7F86; }
+  .ticket .hd em { font: 600 17px/1 var(--f); font-style: normal; color: #B2342C; direction: ltr; }
+  .ticket .ln { position: absolute; right: 38px; left: 40px; display: flex; justify-content: space-between; align-items: baseline; font: 700 30px/1 Ruqaa, Hand; color: #2A2C38; }
+  .ticket .ln .amt { font: 600 30px/1 Hand; direction: ltr; }
+  .ticket .ln s { color: #9b9b9b; text-decoration-thickness: 2px; }
+  .ticket .tot { border-top: 2px solid #2A2C38; padding-top: 14px; font-size: 34px; }
+  .ticket .ring { position: absolute; left: 70px; top: 96px; width: 120px; height: 120px; border-radius: 50%; border: 9px solid rgba(190, 160, 110, 0.18); }
+  .pin { position: absolute; width: 38px; height: 38px; border-radius: 50%; background: #F0465A; color: #fff; display: grid; place-items: center; font: 600 17px/1 var(--f); box-shadow: 0 0 0 8px rgba(240, 70, 90, 0.18); direction: ltr; }
+  .list { position: absolute; left: 72px; width: 936px; }
+  .list div { display: flex; align-items: baseline; gap: 26px; padding: 25px 0 24px; border-top: 1px solid var(--rule); font: 400 31px/1.2 var(--f); color: #222; }
+  .list div:last-child { border-bottom: 1px solid var(--rule); }
+  .list b { font: 400 18px/1 var(--f); color: #72767B; width: 28px; direction: ltr; }
+
+  /* tags and the scanner phone */
+  .tags { position: absolute; width: 270px; height: 286px; overflow: hidden; background: #fff; border-radius: 6px; box-shadow: 0 18px 44px rgba(18, 28, 45, 0.22), 0 0 0 1px rgba(18, 28, 45, 0.06); }
+  .tags img { width: 100%; display: block; margin-top: -6px; }
+  .phone { position: absolute; background: #0E1B36; border-radius: 44px; padding: 11px; box-shadow: 0 22px 50px rgba(18, 28, 45, 0.28); }
+  .phone .screen { border-radius: 34px; overflow: hidden; background: #F2F4F7; }
+  .phone .screen img { display: block; width: 100%; }
+
+  /* 5 · the customer */
+  .phones { position: absolute; left: 72px; width: 936px; top: 560px; display: flex; justify-content: space-between; }
+  .phones figure { width: 286px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+  .phones .phone { position: relative; width: 286px; box-shadow: 0 22px 44px rgba(6, 20, 50, 0.36); }
+  .phones .screen { height: 538px; }
+  .phones figcaption { font: 500 24px/1 var(--f); color: rgba(255, 255, 255, 0.94); }
+
+  /* 7 · built for the gulf */
+  .cols { position: absolute; left: 72px; width: 936px; }
+  .cols > div { display: grid; grid-template-columns: 70px 1fr; column-gap: 8px; padding: 24px 0 26px; border-top: 1px solid var(--rule); }
+  .cols b { font: 600 19px/1.7 var(--f); color: var(--blue); direction: ltr; text-align: right; }
+  .cols h3 { font: 700 36px/1.3 var(--f); margin-bottom: 8px; }
+  .cols p { grid-column: 2; font: 400 26px/1.55 var(--f); color: var(--body); }
+  .alt { position: absolute; left: 72px; width: 936px; padding-top: 24px; border-top: 1px solid var(--rule); font: 500 26px/1.55 var(--f); color: var(--blue); }
+
+  /* 8 · what's next */
+  .built { position: absolute; left: 72px; width: 936px; }
+  .built div { display: flex; align-items: center; gap: 24px; padding: 19px 0 18px; border-top: 1px solid rgba(255, 255, 255, 0.16); font: 400 30px/1.3 var(--f); color: rgba(255, 255, 255, 0.95); }
+  .built div:last-child { border-bottom: 1px solid rgba(255, 255, 255, 0.16); }
+  .built svg { flex: none; }
+  .cta { position: absolute; left: 72px; right: 72px; bottom: 112px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .cta .demo { font: 700 38px/1.3 var(--f); }
+  .cta .demo span { display: block; font: 400 26px/1.5 var(--f); color: rgba(255, 255, 255, 0.72); }
+  .cta img { height: 58px; display: block; }
+</style>
+</head>
+<body>
+
+<!-- 1 · كل شغل المغسلة في مكان واحد -->
+<section class="slide" id="s1">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-light.png" alt="غسلة" /><span class="kicker">تعريف</span><span class="right">GHASSLA.COM</span></div>
+  <div class="where"><i></i>البحرين والسعودية</div>
+  <h1 style="top: 222px; font-size: 112px">كل شغل المغسلة في مكان واحد.</h1>
+  <p class="lead" style="top: 568px">نظام واحد حق الكاونتر، والعمّال، وصاحب المغسلة، والزبون.</p>
+  <div class="hero">
+    <div class="win" style="right: 34px; top: 40px; width: 1120px"><div class="bar"><i></i><i></i><i></i></div><img src="../promo-video/public/demo/pos-3-pick7.jpg" alt="" /></div>
+    <div class="phone" style="right: 640px; top: 86px; width: 286px"><div class="screen" style="height: 560px"><img src="../promo-video/public/demo/app-06-home-ready.jpg" alt="" /></div></div>
+  </div>
+  <div class="foot"><span>نظام لإدارة المغاسل والتنظيف الجاف</span><span class="n">←&nbsp;&nbsp;01 / 08</span></div>
+</section>
+
+<!-- 2 · يوم الكاونتر يمشي على الورق -->
+<section class="slide" id="s2">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-light.png" alt="غسلة" /><span class="kicker">01 / المشكلة</span><span class="right">GHASSLA.COM</span></div>
+  <h1 style="top: 160px">يوم الكاونتر يمشي على الورق.</h1>
+  <p class="lead" style="top: 414px">غلطة وحدة في الدفتر ممكن تضيّع قطعة، أو تخلّي طلب محد استلمه، أو تطلّع فرق في الصندوق آخر اليوم.</p>
+  <div class="paperbg">
+    <div class="ticket">
+      <div class="hd"><b>مغسلة اللؤلؤة</b><em>No. 0417</em></div>
+      <div class="ring"></div>
+      <div class="ln" style="top: 96px"><span>4 ثياب</span><span class="amt">1.600</span></div>
+      <div class="ln" style="top: 146px"><span>4 غتر</span><span class="amt">1.200</span></div>
+      <div class="ln" style="top: 196px"><span>2 قميص <s>3</s></span><span class="amt">0.600</span></div>
+      <div class="ln" style="top: 246px"><span>1 عباية · جاهز الخميس؟</span><span class="amt">0.?00</span></div>
+      <div class="ln tot" style="top: 298px"><span>المجموع</span><span class="amt">4.5</span></div>
+    </div>
+    <div class="pin" style="left: 618px; top: 110px">1</div>
+    <div class="pin" style="left: 126px; top: 228px">2</div>
+    <div class="pin" style="left: 390px; top: 360px">3</div>
+    <div class="pin" style="left: 134px; top: 322px">4</div>
+    <span>طلب على الورق<br />ما له سجل يشوفه الكل.</span>
+  </div>
+  <div class="list" style="top: 1010px">
+    <div><b>01</b>ملصقات مكتوبة باليد</div>
+    <div><b>02</b>طلبات محد استلمها</div>
+    <div><b>03</b>مبيعات وخصومات ما انسجّلت</div>
+  </div>
+  <div class="foot"><span>رسم توضيحي لشغل المغسلة اليدوي</span><span class="n">02 / 08</span></div>
+</section>
+
+<!-- 3 · سجّل الطلب. اطبع الملصقات. -->
+<section class="slide" id="s3">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-light.png" alt="غسلة" /><span class="kicker">02 / الكاونتر</span><span class="right">GHASSLA.COM</span></div>
+  <h1 style="top: 160px">سجّل الطلب.<br />اطبع الملصقات.</h1>
+  <p class="lead" style="top: 410px">اختار القطع والخدمة من الصور، واطبع الفاتورة وملصقات القطع بنفس الخطوة.</p>
+  <span class="label" style="top: 552px">01 — نقطة بيع بالصور</span>
+  <div class="win" style="left: 72px; top: 606px; width: 936px"><div class="bar"><i></i><i></i><i></i></div><img src="../promo-video/public/demo/pos-3-pick7.jpg" alt="" /></div>
+  <div class="tags" style="left: 40px; top: 930px"><img src="../promo-video/public/demo/print-tags.jpg" alt="" /></div>
+  <div class="foot"><span>واجهة النظام · بيانات تجريبية</span><span class="n">03 / 08</span></div>
+</section>
+
+<!-- 4 · اعرف وين وصل كل طلب -->
+<section class="slide" id="s4">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-light.png" alt="غسلة" /><span class="kicker">03 / داخل المغسلة</span><span class="right">GHASSLA.COM</span></div>
+  <h1 style="top: 160px">اعرف وين وصل<br />كل طلب.</h1>
+  <p class="lead" style="top: 410px">من الاستلام لين يجهز. العمّال يمسحون الملصقات، ولوحة الطلبات تتحدّث أول بأول.</p>
+  <span class="label" style="top: 552px">02 — تتبّع الطلبات</span>
+  <div class="win" style="left: 72px; top: 606px; width: 936px"><div class="bar"><i></i><i></i><i></i></div><img src="../promo-video/public/demo/board.jpg" alt="" /></div>
+  <div class="phone" style="left: 32px; top: 858px; width: 252px">
+    <div class="screen" style="height: 376px"><img src="../promo-video/public/demo/scan-3.jpg" style="margin-top: -176px" alt="" /></div>
+  </div>
+  <div class="foot"><span>واجهة النظام · بيانات تجريبية</span><span class="n">04 / 08</span></div>
+</section>
+
+<!-- 5 · الطلب جاهز؟ الزبون يدري على تلفونه -->
+<section class="slide blue" id="s5">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-dark.png" alt="غسلة" /><span class="kicker">04 / الزبون</span><span class="right">GHASSLA.COM</span></div>
+  <h1 style="top: 160px; font-size: 76px">الطلب جاهز؟<br />الزبون يدري على تلفونه.</h1>
+  <p class="lead" style="top: 380px">يتابع طلبه، ويدفع من رصيده وباقاته، ويستلم وهو في سيارته، بالعربي والإنجليزي.</p>
+  <div class="phones">
+    <figure><div class="phone"><div class="screen"><img src="../promo-video/public/shots/app-ar-05-wallet.jpg" alt="" /></div></div><figcaption>الرصيد والباقات</figcaption></figure>
+    <figure><div class="phone"><div class="screen"><img src="../promo-video/public/demo/app-07-pass.jpg" alt="" /></div></div><figcaption>تذكرة الاستلام</figcaption></figure>
+    <figure><div class="phone"><div class="screen"><img src="../promo-video/public/demo/app-10-sent.jpg" style="margin-top: -150px" alt="" /></div></div><figcaption>«أنا بالخارج»</figcaption></figure>
+  </div>
+  <div class="foot"><span>تطبيق الزباين · بيانات تجريبية</span><span class="n">05 / 08</span></div>
+</section>
+
+<!-- 6 · سكّر يومك والحساب مضبوط -->
+<section class="slide" id="s6">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-light.png" alt="غسلة" /><span class="kicker">05 / صاحب المغسلة</span><span class="right">GHASSLA.COM</span></div>
+  <h1 style="top: 160px">سكّر يومك<br />والحساب مضبوط.</h1>
+  <p class="lead" style="top: 410px">تقارير الضريبة، وإقفال الصندوق، وحسابات الزباين، وحضور الموظفين ورواتبهم، كلها في نفس النظام.</p>
+  <span class="label" style="top: 552px">03 — الحسابات والتشغيل</span>
+  <div class="win" style="left: 72px; top: 606px; width: 936px"><div class="bar"><i></i><i></i><i></i></div><img src="../promo-video/public/demo/cash-closed.jpg" alt="" /></div>
+  <div class="foot"><span>واجهة النظام · بيانات تجريبية</span><span class="n">06 / 08</span></div>
+</section>
+
+<!-- 7 · مسوّاة حق المغاسل. ومبنية حق الخليج. -->
+<section class="slide" id="s7">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-light.png" alt="غسلة" /><span class="kicker">06 / حق الخليج</span><span class="right">GHASSLA.COM</span></div>
+  <h1 style="top: 160px; font-size: 88px">مسوّاة حق المغاسل.<br />ومبنية حق الخليج.</h1>
+  <div class="cols" style="top: 460px">
+    <div><b>01</b><h3>كل شي يبدا من القطعة</h3><p>ثياب، وغتر، وعبايات. طلب بالصور، وملصق لكل قطعة، وتتبّع بالمسح.</p></div>
+    <div><b>02</b><h3>علاقتك مع زباينك</h3><p>تحديثات الطلب، والباقات المدفوعة مقدّم، والحسابات الآجلة، والاستلام من السيارة.</p></div>
+    <div><b>03</b><h3>نظام واحد لكل شي</h3><p>الكاونتر، ولوحة الطلبات، والحسابات، والموظفين، وتطبيق الزباين، كلها على نفس السجل.</p></div>
+  </div>
+  <p class="alt" style="top: 1092px">بدال ما تجمع نظام كاشير، وبرنامج رسايل، وبرنامج حسابات، كل واحد بروحه.</p>
+  <div class="foot"><span>تعريف بالمنتج</span><span class="n">07 / 08</span></div>
+</section>
+
+<!-- 8 · النظام جاهز. والإطلاق قريب. -->
+<section class="slide navy" id="s8">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-dark.png" alt="غسلة" /><span class="kicker">07 / الخطوة الجاية</span><span class="right">GHASSLA.COM</span></div>
+  <span class="eyebrow" style="top: 176px">البحرين والسعودية</span>
+  <h1 style="top: 214px">النظام جاهز.<br />والإطلاق قريب.</h1>
+  <div class="built" style="top: 486px">
+    <div><svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#4CC38A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>نقطة البيع، والفواتير، وملصقات القطع</div>
+    <div><svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#4CC38A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>لوحة الطلبات، والتتبّع بالباركود</div>
+    <div><svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#4CC38A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>الرصيد المدفوع مقدّم، والحسابات الآجلة</div>
+    <div><svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#4CC38A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>الحسابات، والموظفين، والرواتب</div>
+    <div><svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#4CC38A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>تطبيق للزباين بالعربي والإنجليزي</div>
+  </div>
+  <div class="cta">
+    <div class="demo">احجز عرض تجريبي<span>الرابط في البايو · ghassla.com</span></div>
+    <img src="../promo-video/public/brand/wordmark-dark.png" alt="غسلة" />
+  </div>
+  <div class="foot"><span>الشاشات المعروضة ببيانات تجريبية</span><span class="n">08 / 08</span></div>
+</section>
+
+</body>
+</html>
