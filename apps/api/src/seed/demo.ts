@@ -124,7 +124,7 @@ export async function seedDemo(prisma: PrismaClient, slug = 'demo', password = D
 
   const customers = await Promise.all(
     [
-      { name: 'Ahmed Al-Khalifa', mobile: '97333112233', addrArea: 'Riffa' },
+      { name: 'Ahmed Al-Mannai', mobile: '97333112233', addrArea: 'Riffa' },
       { name: 'Mariam Hassan', mobile: '97336554433', addrArea: 'Saar' },
       { name: 'محمد عبدالله', mobile: '97339887766', addrArea: 'Muharraq' },
       { name: 'Gulf Pearl Hotel', mobile: '97317223344', type: 'COMPANY' as const, creditEnabled: true, creditLimit: 500, addrArea: 'Seef' },

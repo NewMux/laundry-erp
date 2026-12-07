@@ -14,7 +14,7 @@ const SAMPLE: PrintOrder = {
   expectedAt: new Date(Date.now() + 2 * 86400000).toISOString(),
   express: false,
   cashierName: 'Ravi',
-  customer: { name: 'Ahmed Al-Khalifa', mobile: '97333112233' },
+  customer: { name: 'Ahmed Al-Mannai', mobile: '97333112233' },
   items: [
     { lineNo: 1, itemName: 'Thobe', serviceName: 'Wash & Iron', unit: 'PIECE', quantity: 3, unitPrice: 0.4, discountAmount: 0, lineTotal: 1.2, color: 'White', damage: [] },
     { lineNo: 2, itemName: 'Ghutra', serviceName: 'Wash & Iron', unit: 'PIECE', quantity: 2, unitPrice: 0.3, discountAmount: 0, lineTotal: 0.6, damage: ['STAIN'], damageNotes: 'Collar' },

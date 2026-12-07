@@ -21,7 +21,7 @@ update "PayrollItem" x set position = v.position from (values
 ) v(en, position) where x.position = v.en and x."tenantId" in (select id from shop);
 
 update "Customer" x set name = v.ar from (values
-  ('Abdulrahman Bucheeri', 'عبدالرحمن بوشهري'), ('Ahmed Al-Khalifa', 'أحمد المناعي'), ('Ali Abdulla', 'علي عبدالله'),
+  ('Abdulrahman Bucheeri', 'عبدالرحمن بوشهري'), ('Ahmed Al-Mannai', 'أحمد المناعي'), ('Ali Abdulla', 'علي عبدالله'),
   ('Amina Yusuf', 'أمينة يوسف'), ('Dana Al-Sulaiti', 'دانة السليطي'), ('Fatima Al-Mahmood', 'فاطمة المحمود'),
   ('Hamad Al-Rumaihi', 'حمد الرميحي'), ('Huda Al-Qassab', 'هدى القصاب'), ('Hussain Ebrahim', 'حسين إبراهيم'),
   ('Jassim Al-Shirawi', 'جاسم الشيراوي'), ('Khalid Al-Doseri', 'خالد الدوسري'), ('Layla Mansoor', 'ليلى منصور'),

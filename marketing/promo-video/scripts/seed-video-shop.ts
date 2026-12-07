@@ -27,7 +27,7 @@ const between = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
 
 const CUSTOMERS: { name: string; mobile: string; area: string; company?: boolean }[] = [
   { name: 'Mohamed Al-Sayed', mobile: '97339001234', area: 'Riffa' },
-  { name: 'Ahmed Al-Khalifa', mobile: '97333112233', area: 'Riffa' },
+  { name: 'Ahmed Al-Mannai', mobile: '97333112233', area: 'Riffa' },
   { name: 'Mariam Hassan', mobile: '97336554433', area: 'Saar' },
   { name: 'Fatima Al-Mahmood', mobile: '97336221144', area: 'Isa Town' },
   { name: 'Yousif Jaffar', mobile: '97339445566', area: 'Sitra' },
