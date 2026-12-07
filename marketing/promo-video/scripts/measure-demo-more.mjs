@@ -105,7 +105,6 @@ const open = async (page, url, text) => {
   };
   await open(page, '/staff/attendance');
   await page.locator('table').first().waitFor({ timeout: 15000 });
-  await page.screenshot({ path: '/tmp/claude-0/s/209939796070/scratchpad/att-measure.png' });
   B.attendance = { table: await box(page.locator('table').first()) };
   await open(page, '/staff/payroll');
   await page.locator('table').first().waitFor({ timeout: 15000 }).catch(() => {});
