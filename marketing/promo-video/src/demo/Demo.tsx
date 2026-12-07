@@ -12,7 +12,7 @@ import { Audio } from '@remotion/media';
 import timingJson from './timing.json';
 import boxesJson from './boxes.json';
 import { C, OUT, SANS } from '../theme';
-import { Cursor, Grain, NavyBg, Phone } from '../components/kit';
+import { Cursor, NavyBg, Phone } from '../components/kit';
 
 export const DEMO_FPS = 30;
 type Timing = {
@@ -1120,17 +1120,17 @@ const Subtitles: React.FC<{ t: number }> = ({ t }) => {
   if (!c) return null;
   const o = clamp01((t - c.from) / 0.12) * (1 - clamp01((t - (c.to - 0.12)) / 0.12));
   return (
-    <div style={{ position: 'absolute', left: 160, right: 160, bottom: 34, display: 'flex', justifyContent: 'center', opacity: o }}>
+    <div style={{ position: 'absolute', left: 120, right: 120, bottom: 30, display: 'flex', justifyContent: 'center', opacity: o }}>
       <div
         style={{
-          maxWidth: 1460,
+          maxWidth: 1560,
           background: 'rgba(6,18,43,0.86)',
           borderRadius: 14,
           padding: '12px 26px 14px',
           fontFamily: SANS,
-          fontSize: 38,
+          fontSize: 44,
           fontWeight: 500,
-          lineHeight: 1.32,
+          lineHeight: 1.3,
           color: '#fff',
           textAlign: 'center',
           boxShadow: '0 10px 30px rgba(0,0,0,0.35)',
@@ -1172,7 +1172,6 @@ export const DemoFilm: React.FC<{ audio?: boolean }> = ({ audio = true }) => {
       {SCENES.map((s, i) => (t >= s.from - XF && t < s.to + (i === SCENES.length - 1 ? 1 : 0) ? <SceneView key={i} s={s} t={t} /> : null))}
       <Chapter t={t} />
       <Subtitles t={t} />
-      <Grain opacity={0.04} />
       {audio ? <Audio src={staticFile('demo/audio/demo-ar.wav')} /> : null}
     </AbsoluteFill>
   );
