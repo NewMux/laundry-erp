@@ -1,10 +1,11 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { addBhd, endOfDay, formatMobile, fromFils, moneyStep, roundToStep, startOfDay, subBhd, sumBhd, toFils, type Module } from '@laundry/shared';
-import { currentCurrency } from '../lib/request-context';
+import { currentCurrency, currentLang } from '../lib/request-context';
 import type { Table } from '../lib/excel';
 import { num } from '../lib/prisma';
 // Reports are written in the language of the request that runs them (X-Lang).
 import { requestT as t } from '../lib/t';
+import { arabicNameMap } from '../lib/arabic-names';
 
 export interface ReportParams {
   tenantId: string;
@@ -383,9 +384,16 @@ async function salesByLine(prisma: PrismaClient, p: ReportParams, field: 'itemNa
     _sum: { quantity: true, grossAmount: true, discountAmount: true, lineTotal: true },
     _count: true,
   });
+  const names = rows.map((r) => r[field]);
+  const where = { tenantId: p.tenantId, name: { in: names } };
+  const select = { name: true, nameAr: true } as const;
+  const ar =
+    currentLang() === 'ar' && names.length
+      ? arabicNameMap(field === 'itemName' ? await prisma.itemType.findMany({ where, select }) : await prisma.serviceType.findMany({ where, select }))
+      : new Map<string, string>();
   const data = rows
     .map((r) => ({
-      name: r[field],
+      name: ar.get(r[field]) ?? r[field],
       lines: r._count,
       pieces: r._sum.quantity ?? 0,
       gross: num(r._sum.grossAmount),

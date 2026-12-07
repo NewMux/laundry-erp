@@ -402,6 +402,7 @@
     "orderNo": "Order #",
     "customer": "Customer",
     "pieces": "Pieces",
+    "pieceCount": "{{count}} pcs",
     "total": "Total",
     "paid": "Paid",
     "due": "Due",

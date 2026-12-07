@@ -30,6 +30,7 @@ import { payslipHtml, statementHtml, taxInvoiceHtml, type InvoiceData, type PdfS
 import { buildPrintOrder, loadOrderDetail } from './orders.routes';
 import { pdfShop } from './reports.routes';
 import type { TenantDb } from '../lib/tenant-db';
+import { documentLineNames } from '../lib/arabic-names';
 
 function sendPdf(reply: FastifyReply, pdf: Buffer, filename: string, download = false) {
   reply.header('Content-Type', 'application/pdf').header('Content-Disposition', `${download ? 'attachment' : 'inline'}; filename="${filename}.pdf"`);
@@ -39,12 +40,13 @@ function sendPdf(reply: FastifyReply, pdf: Buffer, filename: string, download = 
 /** A document's translator: the shop's documents language unless the document asked for another. */
 const docT = (shop: PdfShop): TFn => translator(shop.language ?? 'en');
 
-async function invoiceData(db: TenantDb, orderId: string, t: TFn, language: PdfShop['language']): Promise<InvoiceData> {
+export async function invoiceData(db: TenantDb, orderId: string, t: TFn, language: PdfShop['language']): Promise<InvoiceData> {
   const o = await loadOrderDetail(db, orderId);
   if (!o || o.orderNo === null) throw notFound('Order');
   const tenant = await db.order.findFirstOrThrow({ where: { id: orderId }, select: { tenant: { select: { settings: true } } } });
   const settings = parseSettings(tenant.tenant.settings);
   const full = o.customerId ? await db.customer.findFirst({ where: { id: o.customerId } }) : null;
+  const lineNames = await documentLineNames(db, o.items, language ?? 'en');
   const address = full
     ? [
         full.addrFlat && `${t('pdf.flat')} ${full.addrFlat}`,
@@ -63,15 +65,18 @@ async function invoiceData(db: TenantDb, orderId: string, t: TFn, language: PdfS
     deliveredAt: o.deliveredAt,
     status: o.status,
     customer: o.customer ? { name: o.customer.name, mobile: o.customer.mobile, email: full?.email, address, type: o.customer.type } : null,
-    items: o.items.map((it) => ({
-      lineNo: it.lineNo,
-      description: `${it.itemName} — ${it.serviceName}${it.customerPackageId ? ` (${t('pdf.package')})` : ''}${it.color ? `, ${it.color}` : ''}`,
-      quantity: it.quantity,
-      unitLabel: it.unit === 'SQM' ? areaLabel(num(it.area), language, t) : String(it.quantity),
-      unitPrice: num(it.unitPrice),
-      discount: num(it.discountAmount),
-      net: num(it.lineTotal),
-    })),
+    items: o.items.map((it) => {
+      const n = lineNames(it);
+      return {
+        lineNo: it.lineNo,
+        description: `${n.itemName} — ${n.serviceName}${it.customerPackageId ? ` (${t('pdf.package')})` : ''}${it.color ? `, ${it.color}` : ''}`,
+        quantity: it.quantity,
+        unitLabel: it.unit === 'SQM' ? areaLabel(num(it.area), language, t) : String(it.quantity),
+        unitPrice: num(it.unitPrice),
+        discount: num(it.discountAmount),
+        net: num(it.lineTotal),
+      };
+    }),
     subtotal: num(o.subtotal),
     expressSurcharge: num(o.expressSurcharge),
     discountTotal: num(o.discountTotal),

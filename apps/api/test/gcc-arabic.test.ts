@@ -12,6 +12,7 @@ import { buildApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { createPrisma } from '../src/lib/prisma';
 import { translator } from '../src/lib/t';
+import { invoiceData } from '../src/modules/documents.routes';
 import { taxInvoiceHtml, type InvoiceData } from '../src/pdf/templates';
 import { ensurePlans } from '../src/seed/tenant-setup';
 import { Client, catalog, createShop, loginAs } from './helpers';
@@ -157,6 +158,10 @@ describe('Arabic', () => {
     const print = (await owner.get(`/api/orders/${order.id}/print`)).json;
     expect(print.shop).toMatchObject({ currency: 'BHD', language: 'ar' });
     expect(print.order.items[0]).toMatchObject({ itemName: 'ثوب', serviceName: 'غسيل وكي' });
+    // The A4 tax invoice names its lines the same way.
+    const invoice = (lang: 'ar' | 'both') => invoiceData(shop.db, order.id, translator(lang), lang);
+    expect((await invoice('ar')).items[0].description).toBe('ثوب — غسيل وكي');
+    expect((await invoice('both')).items[0].description).toBe('Thobe / ثوب — Wash & Iron / غسيل وكي');
 
     const wa = (await owner.get(`/api/orders/${order.id}/whatsapp?type=receipt`)).json;
     expect(wa.text).toMatch(/^عزيزنا Ahmed، شكرًا لطلبك رقم/);
@@ -166,6 +171,27 @@ describe('Arabic', () => {
     const settings = (await owner.get('/api/settings')).json.settings;
     expect((await owner.put('/api/settings/preferences', { ...settings, documentLanguage: 'both' })).status).toBe(200);
     expect((await owner.get(`/api/orders/${order.id}/print`)).json.order.items[0].itemName).toBe('Thobe / ثوب');
+  });
+
+  it("shows sold lines under the catalogue's Arabic names on the dashboard, the board and the sales reports", async () => {
+    const shop = await createShop(prisma);
+    const owner = await loginAs(app, shop.slug, 'owner');
+    const cat = await catalog(owner);
+    const r = await owner.post('/api/orders', { items: [{ itemTypeId: cat.item('thobe'), serviceTypeId: cat.service('Wash & Iron'), quantity: 2 }] });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+
+    const month = (await owner.get('/api/dashboard')).json.month;
+    expect(month.topItems[0]).toMatchObject({ name: 'Thobe', nameAr: 'ثوب', pieces: 2 });
+    expect(month.topServices[0]).toMatchObject({ name: 'Wash & Iron', nameAr: 'غسيل وكي' });
+
+    const received = (await owner.get('/api/tracking/board')).json.columns.RECEIVED;
+    expect(received[0].items[0]).toMatchObject({ itemName: 'Thobe', itemNameAr: 'ثوب', quantity: 2 });
+
+    // Reports are written in the request's language.
+    const report = async (c: Client, key: string) => (await c.get(`/api/reports/${key}?from=${bhDate()}&to=${bhDate()}`)).json.tables[0].rows[0].name;
+    expect(await report(inArabic(owner), 'sales-by-service')).toBe('غسيل وكي');
+    expect(await report(inArabic(owner), 'sales-by-item')).toBe('ثوب');
+    expect(await report(owner, 'sales-by-service')).toBe('Wash & Iron');
   });
 
   it('lays out Arabic invoices right to left, and bilingual ones left to right with both labels', () => {

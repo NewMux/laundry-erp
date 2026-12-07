@@ -12,7 +12,7 @@ import { useToast } from '../../components/toast';
 
 /** Price list: item types (with pictures) × service types, normal and express prices. */
 export default function PriceListSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { can, readOnly } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
@@ -68,7 +68,7 @@ export default function PriceListSettings() {
                     <th key={s.id} className="text-center">
                       <div className="flex flex-col items-center gap-1">
                         <ServiceIcon iconKey={s.iconKey} alt="" className="size-6" />
-                        <span className={clsx(!s.isActive && 'line-through opacity-50')}>{s.name}</span>
+                        <span className={clsx(!s.isActive && 'line-through opacity-50')}>{(i18n.language === 'ar' && s.nameAr) || s.name}</span>
                       </div>
                     </th>
                   ))}

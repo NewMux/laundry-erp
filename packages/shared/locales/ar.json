@@ -402,6 +402,7 @@
     "orderNo": "رقم الطلب",
     "customer": "العميل",
     "pieces": "القطع",
+    "pieceCount": "{{count}} قطعة",
     "total": "الإجمالي",
     "paid": "المدفوع",
     "due": "المستحق",

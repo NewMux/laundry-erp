@@ -7,6 +7,7 @@ import { ctxOf } from '../lib/service-context';
 import { parse } from '../lib/validate';
 import { ORDER_LIST_SELECT, loadOrderDetail, redactOrder } from './orders.routes';
 import { advanceOrder } from './orders.service';
+import { withArabicItemNames } from '../lib/arabic-names';
 
 export async function computeAlerts(app: FastifyInstance, req: Parameters<typeof requireTenant>[0]) {
   const a = requireTenant(req);
@@ -62,7 +63,7 @@ export default async function trackingRoutes(app: FastifyInstance) {
       take: 500,
     });
     const columns: Record<string, unknown[]> = { RECEIVED: [], IN_PROCESS: [], IRONING: [], READY: [] };
-    for (const o of orders) columns[o.status]?.push(redactOrder(req, o));
+    for (const o of await withArabicItemNames(app.tdb(req), orders)) columns[o.status]?.push(redactOrder(req, o));
     return { columns };
   });
 

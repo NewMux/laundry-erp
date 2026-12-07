@@ -26,6 +26,7 @@ import { num } from '../lib/prisma';
 import { ctxOf } from '../lib/service-context';
 import type { TenantDb } from '../lib/tenant-db';
 import { parse, zDate, zMoney, zOptStr } from '../lib/validate';
+import { documentLineNames, withArabicItemNames } from '../lib/arabic-names';
 import {
   advanceOrder,
   applyOrderPayments,
@@ -175,25 +176,7 @@ export async function loadOrderDetail(db: TenantDb, id: string) {
 export async function buildPrintOrder(app: FastifyInstance, db: TenantDb, tenantId: string, orderId: string, language: DocLanguage = 'en'): Promise<PrintOrder> {
   const o = await loadOrderDetail(db, orderId);
   if (!o || o.orderNo === null) throw notFound('Order');
-  const arabicName = new Map<string, string>();
-  if (language !== 'en') {
-    const itemIds = o.items.map((it) => it.itemTypeId).filter((x): x is string => !!x);
-    const serviceIds = o.items.map((it) => it.serviceTypeId).filter((x): x is string => !!x);
-    const [items, services] = await Promise.all([
-      db.itemType.findMany({ where: { id: { in: itemIds } }, select: { id: true, nameAr: true } }),
-      db.serviceType.findMany({ where: { id: { in: serviceIds } }, select: { id: true, nameAr: true } }),
-    ]);
-    for (const x of [...items, ...services]) if (x.nameAr?.trim()) arabicName.set(x.id, x.nameAr.trim());
-  }
-  const named = (name: string, id: string | null) => {
-    const ar = id ? arabicName.get(id) : undefined;
-    if (!ar || ar === name) return name;
-    return language === 'ar' ? ar : `${name} / ${ar}`;
-  };
-  const lineNames = (it: { itemName: string; itemTypeId: string | null; serviceName: string; serviceTypeId: string | null }) => ({
-    itemName: named(it.itemName, it.itemTypeId),
-    serviceName: named(it.serviceName, it.serviceTypeId),
-  });
+  const lineNames = await documentLineNames(db, o.items, language);
   const pieces = o.items.flatMap((it) => it.pieces.map((p) => ({ pieceNo: p.pieceNo, ...lineNames(it), color: it.color })));
   pieces.sort((a, b) => a.pieceNo - b.pieceNo);
   const byMethod = new Map<string, number>();
@@ -323,7 +306,7 @@ export default async function ordersRoutes(app: FastifyInstance) {
       orderBy: q.view === 'cancelled' ? { cancelledAt: 'desc' } : q.view === 'outside' ? { curbsideAt: 'asc' } : { createdAt: 'asc' },
       take: 200,
     });
-    return { orders: orders.map((o) => redactOrder(req, o)) };
+    return { orders: (await withArabicItemNames(app.tdb(req), orders)).map((o) => redactOrder(req, o)) };
   });
 
   app.get('/:id', { preHandler: viewAny }, async (req) => {
