@@ -41,15 +41,15 @@ Book a demo — link in bio.
 
 ## Carousel in Bahraini Arabic
 
-The same eight slides in Bahraini Arabic, right to left, with the product filmed in Arabic: `carousel-ar.html`, rendered by
+The same eight slides in Bahraini dialect, right to left, with the product filmed in Arabic: `carousel-ar.html`, rendered by
 `node render.mjs` to `out/ghassla-carousel-ar-01.jpg` … `-08.jpg` (1080 × 1350).
 
 ```text
-هذي غسلة.
-كل شغل المغسلة في مكان واحد: الكاونتر، والعمّال، وصاحب المغسلة، والزبون.
-اسحب عشان تشوف شلون تشتغل.
+شنو غسلة؟
+نظام واحد حق مغسلتك: الكاونتر، والعمّال، والحسابات، والزباين، كله في مكان واحد.
+اسحب وشوف شلون تشتغل.
 
-تبي تجرّبها؟ احجز عرض تجريبي من الرابط اللي في البايو.
+تبي تشوفها على الطبيعة؟ احجز عرض من الرابط اللي في البايو.
 
 #غسلة #مغسلة #مغاسل #البحرين #السعودية #الخليج #Ghassla
 ```
