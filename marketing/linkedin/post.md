@@ -16,7 +16,7 @@ When the counter runs on paper, a missed entry can become a lost garment, an unc
 
 Designed for the laundry. Built for the Gulf.
 
-The product is built. The launch in Saudi Arabia and Bahrain is next.
+Ghassla is live, and ready for your laundry.
 
 If you run a laundry, or work with laundry owners, we would be glad to show you how it works. Book a demo at ghassla.com.
 ```

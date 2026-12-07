@@ -11,7 +11,7 @@ revenue, pricing, distribution, the round) are left out. The post that goes with
 5. Ready. On their phone.
 6. Close the day with the numbers.
 7. Designed for the laundry. Built for the Gulf.
-8. The product is built. The launch is next.
+8. Ghassla is live. Ready for your laundry.
 
 ## Make them
 
