@@ -1,6 +1,7 @@
 import React from 'react';
 import { Composition, Folder } from 'remotion';
 import { CUT_FRAMES, Cut } from './cut/Cut';
+import { DEMO_FPS, DEMO_FRAMES, DemoFilm } from './demo/Demo';
 import { DOC_FRAMES, DocFilm, DocVertical } from './doc/Doc';
 import { NarratedFilm, narratedFrames } from './doc/Narrated';
 import { Promo } from './Promo';
@@ -12,6 +13,9 @@ export const RemotionRoot: React.FC = () => (
     <Folder name="English">
       <Composition id="PromoVertical" component={Promo} defaultProps={{ lang: 'en' as const }} durationInFrames={TIMELINES.en.durationInFrames} fps={FPS} width={1080} height={1920} />
       <Composition id="PromoWide" component={Promo} defaultProps={{ lang: 'en' as const }} durationInFrames={TIMELINES.en.durationInFrames} fps={FPS} width={1920} height={1080} />
+    </Folder>
+    <Folder name="Demo">
+      <Composition id="DemoArabic" component={DemoFilm} defaultProps={{ audio: true }} durationInFrames={DEMO_FRAMES} fps={DEMO_FPS} width={1920} height={1080} />
     </Folder>
     <Folder name="Narrated">
       <Composition id="NarratedFilm" component={NarratedFilm} defaultProps={{ lang: 'en' as const }} durationInFrames={narratedFrames('en')} fps={FPS} width={1440} height={1080} />

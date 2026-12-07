@@ -88,6 +88,12 @@ async function main() {
   });
   const db = tenantDb(prisma, tenant.id);
   const fresh = await prisma.tenant.findUniqueOrThrow({ where: { id: tenant.id } });
+  // The demo seed books this month's rent and electricity on the 1st. Filmed in the first days of a month
+  // they outweigh a week of sales, so date them to the last day of the month before, as if paid early.
+  const today = bhDate();
+  if (Number(today.slice(8, 10)) <= 10) {
+    await db.expense.updateMany({ where: { date: `${today.slice(0, 7)}-01`, vendor: { in: ['Landlord', 'EWA'] } }, data: { date: addDays(`${today.slice(0, 7)}-01`, -1) } });
+  }
   const users = await db.user.findMany({ include: { role: true } });
   const userOf = (key: string) => users.find((u) => u.role?.key === key)!;
   const base: Ctx = {
@@ -126,7 +132,6 @@ async function main() {
   const itemId = (key: string) => items.find((i) => i.imageKey === key)?.id;
   const svcId = (name: string) => services.find((s) => s.name === name)?.id;
 
-  const today = bhDate();
   let made = 0;
   for (let back = 42; back >= 0; back--) {
     const day = addDays(today, -back);
@@ -196,6 +201,23 @@ async function main() {
         { timeout: 60000 },
       );
       made++;
+    }
+  }
+  // This month's attendance so far: Fridays off, the odd day of leave, everyone in today.
+  const staff = await db.employee.findMany({ orderBy: { name: 'asc' } });
+  const at = (d: string, hh: number, mm: number) => new Date(`${d}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00+03:00`);
+  for (let d = `${today.slice(0, 7)}-01`; d <= today; d = addDays(d, 1)) {
+    const friday = new Date(`${d}T12:00:00+03:00`).getUTCDay() === 5;
+    for (const e of staff) {
+      const status = friday ? 'OFF' : d !== today && rnd() < 0.08 ? 'LEAVE' : 'PRESENT';
+      let checkIn = status === 'PRESENT' ? at(d, 7, between(38, 58)) : null;
+      if (checkIn && checkIn > new Date()) checkIn = new Date(Date.now() - between(15, 40) * 60_000);
+      const checkOut = status === 'PRESENT' && d !== today ? at(d, 16, between(0, 25)) : null;
+      await db.attendance.upsert({
+        where: { employeeId_date: { employeeId: e.id, date: d } },
+        create: { tenantId: tenant.id, employeeId: e.id, date: d, status, checkIn, checkOut, source: 'SELF' },
+        update: {},
+      });
     }
   }
   console.log(`${SHOP_NAME}: ${customers.length} customers, ${made} orders over six weeks.`);

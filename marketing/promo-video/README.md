@@ -9,10 +9,64 @@ Built in code with [Remotion](https://www.remotion.dev), from real footage of th
 | `out/ghassla-promo-vertical.mp4` · `-ar` | 1080×1920 | Instagram Reels, TikTok, YouTube Shorts, WhatsApp Status |
 | `out/ghassla-promo-wide.mp4` · `-ar` | 1920×1080 | YouTube, LinkedIn, the website, sales calls |
 | `out/ghassla-fastcut.mp4` · `-ar` | 1080×1920 | The fast cut (23.5 s): no narration, no sound effects, no audio track |
+| `out/ghassla-demo-ar.mp4` · `-whatsapp` | 1920×1080 · 1280×720 | The Arabic sales demo (3:47): a full walkthrough with English subtitles, to send to laundry owners |
 
 The Arabic cut is the same film, made in Arabic rather than subtitled. It has its own narration, Arabic captions (Readex Pro, with the
 emphasised words in Amiri), the web app and customer app filmed in Arabic (right to left, with Arabic receipts, tags, documents
 and WhatsApp message), and Arabic handwriting (Aref Ruqaa) on the paper props.
+
+## The Arabic sales demo
+
+A full walkthrough of the product to send to a laundry owner (`src/demo/Demo.tsx`, composition `DemoArabic`): 3 min 47 s at
+1920×1080, narrated in Arabic, with English subtitles burned in and also in `out/ghassla-demo-ar.en.srt`. After a short
+opening it goes through fifteen chapters, each on the real screens: the dashboard, the counter, payment, the receipt and tags,
+scanning, the order board, WhatsApp, the customer app, collection (the QR pass and "I'm outside"), packages and the wallet,
+business accounts, closing the till, reports, staff, Arabic and English; then the call to action. The camera frames what the
+narrator is talking about, a ring marks it, and a pointer or a finger shows each tap.
+
+- **Screens:** the web app in Arabic from `scripts/capture-demo.mjs`, run on the filming shop after
+  `scripts/arabize-video-shop.sql` has put its own data (staff, customers, packages, expense categories) in Arabic; the customer
+  app from `scripts/capture-demo-app.mjs`, an express order followed at the app's demo speed, filmed with the browser's clock at
+  10:40 in Bahrain so the shop reads as open. All in `public/demo/`.
+- **Boxes:** what the camera frames and the rings mark, measured on the pages (`capture-demo.mjs`, `measure-demo.mjs`,
+  `measure-demo-more.mjs`) into `src/demo/boxes.json`. The few read off a screenshot instead are noted where `Demo.tsx` uses them.
+- **Script:** `src/demo/script.json`, one cue per line: the Arabic as spoken and its English subtitle. It claims only what the
+  product does: the WhatsApp messages open ready to send from the shop's own number (a tap, not automatic), the app tracks an
+  order step by step (no live map), and it names no prices.
+- **Voice:** ElevenLabs, model `eleven_v4`, voice "Fares - فارس" (Gulf Arabic): `assets/voice/demo-narration-ar.mp3`, with its
+  word timings in `demo-narration-ar.words.json`.
+- **Timing:** `scripts/demo_timing.py` cuts the take between chapters, gives each chapter a little air and writes
+  `src/demo/timing.json` (every cue and word on the film's timeline) and the `.srt`. The scenes cut and mark on those words.
+- **Sound:** `scripts/demo_mix.py`: the voice at -18 LUFS over "Focus on Yourself" by Eugenio Mininni (Mixkit, under the Mixkit
+  Stock Music Free License), evened out, kept well under the voice and ducked while he speaks, up for the end card; mastered to
+  -14 LUFS and -1 dBTP in `public/demo/audio/demo-ar.wav`. The script downloads the music; neither is committed.
+
+Make it again (the filming stack as under *Re-film the product*, and never a real shop's database):
+
+```bash
+# a fresh filming shop, then its own data in Arabic
+cd apps/api
+DATABASE_URL=postgresql://laundry:laundry@localhost:5432/laundry_video npx tsx ../../marketing/promo-video/scripts/seed-video-shop.ts
+psql postgresql://laundry:laundry@localhost:5432/laundry_video -f ../../marketing/promo-video/scripts/arabize-video-shop.sql
+
+cd ../../marketing/promo-video
+node scripts/capture-demo.mjs          # the web app in Arabic (records an order, scans it, closes the day)
+node scripts/measure-demo-more.mjs     # more boxes, read-only
+node scripts/capture-demo-app.mjs      # the customer app (about five minutes: it waits for the order to be ready)
+python3 scripts/demo_timing.py         # after a new take or script
+python3 scripts/demo_mix.py
+npx remotion render DemoArabic out/ghassla-demo-ar-raw.mp4 --muted --crf=14
+```
+
+Then the deliverables, in standard range with the mix as the sound: the film, and a 720p copy small enough for WhatsApp.
+
+```bash
+ffmpeg -i out/ghassla-demo-ar-raw.mp4 -i public/demo/audio/demo-ar.wav -map 0:v -map 1:a \
+  -vf "scale=1920:1080:in_range=pc:out_range=tv:flags=lanczos,format=yuv420p" -c:v libx264 -profile:v high -preset slow \
+  -crf 18 -color_range tv -colorspace bt470bg -c:a aac -b:a 192k -shortest -movflags +faststart out/ghassla-demo-ar.mp4
+ffmpeg -i out/ghassla-demo-ar.mp4 -vf "scale=1280:720:flags=lanczos" -c:v libx264 -profile:v high -preset slow -crf 27 \
+  -color_range tv -colorspace bt470bg -c:a aac -b:a 96k -movflags +faststart out/ghassla-demo-ar-whatsapp.mp4
+```
 
 ## The narrated documentary
 

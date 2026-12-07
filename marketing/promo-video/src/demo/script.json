@@ -1,0 +1,279 @@
+{
+ "about": "The Arabic sales demo: what the narrator says (ar, as sent to the voice) and the English subtitle for each cue, by section.",
+ "voice": {
+  "model": "eleven_v4",
+  "name": "Fares - فارس",
+  "voice_id": "5Spsi3mCH9e7futpnGE5"
+ },
+ "sections": [
+  {
+   "id": "intro",
+   "cues": [
+    {
+     "ar": "هذه غَسْلة.",
+     "en": "This is Ghassla."
+    },
+    {
+     "ar": "نظامٌ واحد يدير مغسلتك كلها، من الكاونتر... إلى جوال عميلك.",
+     "en": "One system that runs your whole laundry, from the counter to your customer's phone."
+    },
+    {
+     "ar": "دعني أريك كيف يسير يومك معها، خطوةً بخطوة.",
+     "en": "Let me show you how your day runs with it, step by step."
+    }
+   ]
+  },
+  {
+   "id": "dashboard",
+   "cues": [
+    {
+     "ar": "يبدأ يومك من لوحة التحكم:",
+     "en": "Your day starts on the dashboard:"
+    },
+    {
+     "ar": "طلبات اليوم، والمبيعات، والنقد في الدرج، والطلبات الجاهزة التي لم تُستلم بعد.",
+     "en": "today's orders, sales, the cash in the drawer, and ready orders not yet collected."
+    },
+    {
+     "ar": "وتحتها ربح الشهر حتى اليوم: الإيرادات مقابل المصروفات.",
+     "en": "Below, this month's profit so far: revenue against expenses."
+    }
+   ]
+  },
+  {
+   "id": "counter",
+   "cues": [
+    {
+     "ar": "عند الكاونتر، اكتب رقم جوال العميل، فيظهر حسابه فورًا.",
+     "en": "At the counter, type the customer's mobile number and their account comes up instantly."
+    },
+    {
+     "ar": "اختر الخدمة، ثم اضغط على صور القطع:",
+     "en": "Choose the service, then tap the pictures:"
+    },
+    {
+     "ar": "ثلاثة ثياب، وغترتان، وقميص، وبنطلون.",
+     "en": "three thobes, two ghutras, a shirt and trousers."
+    },
+    {
+     "ar": "الأسعار من قائمتك، والضريبة تُحسب تلقائيًا.",
+     "en": "Prices come from your own price list, and VAT is worked out automatically."
+    },
+    {
+     "ar": "والعميل مستعجل؟ فعّل «مستعجل»، وتُضاف رسومه.",
+     "en": "Customer in a hurry? Switch on Express and its fee is added."
+    }
+   ]
+  },
+  {
+   "id": "payment",
+   "cues": [
+    {
+     "ar": "ويدفع عميلك كما يناسبه: نقدًا، أو بالبطاقة، أو بنفت باي.",
+     "en": "Your customer pays the way that suits them: cash, card or BenefitPay."
+    },
+    {
+     "ar": "أو احفظ الطلب، وليدفع لاحقًا.",
+     "en": "Or save the order and let them pay later."
+    }
+   ]
+  },
+  {
+   "id": "receipt",
+   "cues": [
+    {
+     "ar": "ويُطبع الإيصال مع رمز كيو آر، ولكل قطعة ملصقٌ بباركود خاص بها،",
+     "en": "The receipt prints with a QR code, and every piece gets its own barcode tag,"
+    },
+    {
+     "ar": "فتعرف دائمًا لأي طلبٍ تعود كل قطعة.",
+     "en": "so you always know which order every piece belongs to."
+    }
+   ]
+  },
+  {
+   "id": "floor",
+   "cues": [
+    {
+     "ar": "وفي الداخل، يمسح العامل الملصق بكاميرا الجوال، أو بقارئ الباركود،",
+     "en": "On the floor, a worker scans the tag with a phone camera or a barcode scanner,"
+    },
+    {
+     "ar": "فتنتقل القطعة إلى مرحلتها التالية: الغسيل، ثم الكي، ثم جاهز للاستلام.",
+     "en": "and the piece moves to its next step: washing, then ironing, then ready for collection."
+    }
+   ]
+  },
+  {
+   "id": "board",
+   "cues": [
+    {
+     "ar": "ولوحة الطلبات تُريك أين وصل كل طلب، والمستعجل منها في الأعلى.",
+     "en": "The order board shows where every order has got to, with express orders on top."
+    },
+    {
+     "ar": "وبضغطةٍ واحدة، تنقله إلى خطوته التالية.",
+     "en": "One tap moves an order on to its next step."
+    }
+   ]
+  },
+  {
+   "id": "whatsapp",
+   "cues": [
+    {
+     "ar": "وعندما يجهز الطلب، اضغط «واتساب: جاهز»،",
+     "en": "When the order is ready, tap “WhatsApp: ready”"
+    },
+    {
+     "ar": "فيُفتح واتساب برسالةٍ جاهزة للعميل، من رقم مغسلتك،",
+     "en": "and WhatsApp opens a ready-made message to the customer, from your shop's own number,"
+    },
+    {
+     "ar": "فيها رقم الطلب، والمبلغ المستحق.",
+     "en": "with the order number and the amount due."
+    },
+    {
+     "ar": "وبضغطةٍ أخرى، ترسل له الإيصال.",
+     "en": "One more tap sends them the receipt."
+    }
+   ]
+  },
+  {
+   "id": "app",
+   "cues": [
+    {
+     "ar": "وعملاؤك ينضمّون إلى مغسلتك في تطبيق غَسْلة، برمز مغسلتك.",
+     "en": "Your customers join your laundry in the Ghassla app, with your shop's code."
+    },
+    {
+     "ar": "يرون أسعارك، ويطلبون من الجوال:",
+     "en": "They see your prices and order from their phone:"
+    },
+    {
+     "ar": "يوصلون الملابس بأنفسهم، أو يحجزون سائقًا يستلمها من البيت، في الوقت الذي يختارونه.",
+     "en": "drop the clothes off themselves, or book a driver to collect from home at a time they choose."
+    },
+    {
+     "ar": "ثم يتابعون طلبهم خطوةً بخطوة: استلمنا طلبك، قيد الغسيل، قيد الكي، جاهز للاستلام.",
+     "en": "Then they follow their order step by step: received, washing, ironing, ready for collection,"
+    },
+    {
+     "ar": "ويصلهم إشعارٌ في اللحظات المهمة.",
+     "en": "with a notification at the moments that matter."
+    }
+   ]
+  },
+  {
+   "id": "pickup",
+   "cues": [
+    {
+     "ar": "وعند الاستلام، يعرض العميل تذكرة الاستلام برمز كيو آر على الكاونتر.",
+     "en": "At collection, the customer shows a QR pickup pass at the counter."
+    },
+    {
+     "ar": "وإن كان ينتظر في سيارته، يضغط «أنا بالخارج»، ويكتب رقم سيارته،",
+     "en": "Waiting in the car? They tap “I’m outside” and enter their plate number,"
+    },
+    {
+     "ar": "فيعرف موظفوك أنه وصل، ويحضرون الطلب إليه.",
+     "en": "your staff know they've arrived, and bring the order out to them."
+    }
+   ]
+  },
+  {
+   "id": "packages",
+   "cues": [
+    {
+     "ar": "ولكي يعود عملاؤك إليك: باقاتٌ مدفوعة مسبقًا،",
+     "en": "To keep customers coming back: prepaid packages,"
+    },
+    {
+     "ar": "مثل 30 ثوبًا غسيل وكي، أو ادفع 20 دينارًا واحصل على 25.",
+     "en": "like 30 thobes washed and ironed, or pay 20 dinars and get 25."
+    },
+    {
+     "ar": "ورصيدٌ في محفظة العميل، يدفع منه في المحل، أو من التطبيق.",
+     "en": "And a wallet balance they can pay from, in the shop or in the app."
+    }
+   ]
+  },
+  {
+   "id": "accounts",
+   "cues": [
+    {
+     "ar": "وللفنادق والشركات: حسابٌ آجل بحدٍّ ائتماني،",
+     "en": "For hotels and companies: credit accounts with a credit limit,"
+    },
+    {
+     "ar": "وكشفُ حساب يُرسل بالواتساب، وفواتير ضريبية جاهزة للطباعة.",
+     "en": "statements you can send on WhatsApp, and tax invoices ready to print."
+    }
+   ]
+  },
+  {
+   "id": "closing",
+   "cues": [
+    {
+     "ar": "وفي آخر اليوم، أقفل الصندوق:",
+     "en": "At the end of the day, close the till:"
+    },
+    {
+     "ar": "النظام يحسب النقد المتوقع، وأنت تُدخل المعدود.",
+     "en": "the system works out the cash you should have, and you enter what you counted."
+    },
+    {
+     "ar": "وأيُّ فرقٍ يُسجَّل مع سببه، واسمِ من أقفل... فلا يضيع فلس.",
+     "en": "Any difference is recorded with its reason and who closed the day. Not a single fils goes missing."
+    }
+   ]
+  },
+  {
+   "id": "reports",
+   "cues": [
+    {
+     "ar": "والتقارير جاهزة دائمًا: المبيعات حسب اليوم، والخدمة، والكاشير،",
+     "en": "Your reports are always ready: sales by day, by service and by cashier,"
+    },
+    {
+     "ar": "والأرباح والخسائر، والمصروفات، وتقرير ضريبة القيمة المضافة، بصيغة إكسل أو بي دي إف.",
+     "en": "profit and loss, expenses, and the VAT report, in Excel or PDF."
+    }
+   ]
+  },
+  {
+   "id": "staff",
+   "cues": [
+    {
+     "ar": "وموظفوك أيضًا: الحضور، وكشف الرواتب كل شهر،",
+     "en": "Your staff too: attendance, and the payroll every month,"
+    },
+    {
+     "ar": "وصلاحياتٌ لكل دور، فلا يرى الكاشير إلا ما يحتاجه.",
+     "en": "and permissions for every role, so a cashier sees only what they need."
+    }
+   ]
+  },
+  {
+   "id": "language",
+   "cues": [
+    {
+     "ar": "والنظام كله بالعربية والإنجليزية: لك، ولموظفيك، ولعملائك.",
+     "en": "And everything works in Arabic and English: for you, your staff and your customers."
+    }
+   ]
+  },
+  {
+   "id": "cta",
+   "cues": [
+    {
+     "ar": "غَسْلة... مغسلتك كلها في نظامٍ واحد.",
+     "en": "Ghassla. Your whole laundry in one system."
+    },
+    {
+     "ar": "تواصل معنا، ونجهّز لك حساب مغسلتك.",
+     "en": "Get in touch, and we'll set up your laundry's account."
+    }
+   ]
+  }
+ ]
+}
