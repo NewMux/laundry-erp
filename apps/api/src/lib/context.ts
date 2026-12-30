@@ -61,14 +61,24 @@ export function scopedDb(prisma: PrismaClient, tenantId: string): TenantDb {
 }
 
 /** Resolve the session cookie into an auth context (or null). */
-export async function loadAuth(prisma: PrismaClient, req: FastifyRequest): Promise<AuthContext | null> {
-  const token = req.cookies?.[SESSION_COOKIE];
+export const loadAuth = (prisma: PrismaClient, req: FastifyRequest) => authFor(prisma, req.cookies?.[SESSION_COOKIE], false);
+
+/** Resolve the phone app's `Authorization: Bearer` staff token. Browser sessions and phone sessions don't stand in for each other. */
+export function loadAppAuth(prisma: PrismaClient, req: FastifyRequest) {
+  const header = req.headers.authorization ?? '';
+  return authFor(prisma, header.startsWith('Bearer ') ? header.slice(7).trim() : undefined, true);
+}
+
+/** How long a phone stays signed in without being used. */
+export const APP_SESSION_MS = 30 * 86_400_000;
+
+async function authFor(prisma: PrismaClient, token: string | undefined, isApp: boolean): Promise<AuthContext | null> {
   if (!token) return null;
   const session = await prisma.session.findUnique({
     where: { tokenHash: sha256(token) },
     include: { user: { include: { role: true } }, tenant: { include: { plan: true } } },
   });
-  if (!session) return null;
+  if (!session || session.isApp !== isApp) return null;
   const now = new Date();
   const user = session.user;
   if (session.expiresAt < now || !user.isActive) {
@@ -78,12 +88,12 @@ export async function loadAuth(prisma: PrismaClient, req: FastifyRequest): Promi
   const tenant = session.tenant;
   const settings = tenant ? parseSettings(tenant.settings) : null;
   const idleMinutes = settings?.sessionTimeoutMinutes ?? PLATFORM_IDLE_MINUTES;
-  if (now.getTime() - session.lastSeenAt.getTime() > idleMinutes * 60_000) {
+  if (!isApp && now.getTime() - session.lastSeenAt.getTime() > idleMinutes * 60_000) {
     await prisma.session.delete({ where: { id: session.id } }).catch(() => undefined);
     return null;
   }
   if (now.getTime() - session.lastSeenAt.getTime() > 60_000) {
-    await prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: now } }).catch(() => undefined);
+    await prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: now, ...(isApp ? { expiresAt: new Date(now.getTime() + APP_SESSION_MS) } : {}) } }).catch(() => undefined);
   }
 
   const subscription = tenant ? subscriptionInfo(tenant, now) : null;

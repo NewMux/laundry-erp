@@ -424,7 +424,7 @@ export async function deleteAddress(m: Member, id: string) {
 // ───────────────────────────── Account ─────────────────────────────
 
 /**
- * Delete the customer's app account: sessions, saved addresses and the link to
+ * Delete the customer's app account: sessions, saved addresses, reviews and the link to
  * every shop. The shops keep their own customer record, orders and tax
  * invoices (they are the shop's books), and the wallet stays usable at the counter.
  */
@@ -440,6 +440,7 @@ export async function deleteAccount(prisma: PrismaClient, user: AppUser) {
   if (open > 0) throw new AppError(409, 'active_orders', 'You still have orders in progress. Collect them before deleting your account.');
   await prisma.$transaction([
     prisma.customerAddress.deleteMany({ where: { customerId: { in: ids } } }),
+    prisma.review.deleteMany({ where: { customerId: { in: ids } } }),
     prisma.customer.updateMany({ where: { id: { in: ids } }, data: { appUserId: null } }),
     prisma.appUser.delete({ where: { id: user.id } }),
   ]);

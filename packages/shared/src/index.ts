@@ -9,3 +9,4 @@ export * from './handover';
 export * from './html';
 export * from './scan';
 export type * from './print/types';
+export * from './marketplace';

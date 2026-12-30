@@ -1,4 +1,5 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FileObject } from '@prisma/client';
 import { z } from 'zod';
 import { normalizeMobile, isValidMobile } from '@laundry/shared';
 import { createAppSession, issueOtp, requireAppUser, verifyOtp } from '../lib/app-auth';
@@ -23,6 +24,7 @@ import {
   tenantByCode,
   type Member,
 } from './customer-app.service';
+import { marketPage, myReview, publicListing, reportReview, saveReview, searchMarket } from './marketplace.service';
 
 /** Phones per customer that get notifications. */
 const MAX_PUSH_TOKENS = 10;
@@ -104,6 +106,60 @@ export default async function customerAppRoutes(app: FastifyInstance) {
       isNewCustomer: !name,
       laundry: await laundryDto(scopedDb(prisma, tenant.id), tenant),
     };
+  });
+
+  // ── Marketplace (public) ────────────────────────────────
+
+  const browsing = { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } };
+  const codeParam = z.object({ code: z.string().min(1).max(20) });
+  async function sendPublicImage(reply: FastifyReply, file: FileObject | null) {
+    const data = file ? await readFile(app, file) : null;
+    if (!file || !data) throw new AppError(404, 'not_found', 'No picture');
+    reply.header('Content-Type', file.mimeType);
+    // Loaded by web pages on other origins too; the URL carries the file id, so it never goes stale.
+    reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
+    reply.header('Cache-Control', 'public, max-age=86400');
+    return reply.send(data);
+  }
+
+  app.get('/market', browsing, async (req) => {
+    const q = parse(z.object({ q: z.string().max(80).optional(), area: z.string().max(40).optional() }), req.query);
+    return searchMarket(prisma, q);
+  });
+
+  app.get('/market/:code', browsing, async (req) => marketPage(prisma, parse(codeParam, req.params).code));
+
+  app.get('/market/:code/logo', async (req, reply) => {
+    const { tenant } = await publicListing(prisma, parse(codeParam, req.params).code);
+    const file = tenant.logoFileId ? await scopedDb(prisma, tenant.id).fileObject.findFirst({ where: { id: tenant.logoFileId, kind: 'LOGO' } }) : null;
+    return sendPublicImage(reply, file);
+  });
+
+  app.get('/market/:code/items/:itemId/image', async (req, reply) => {
+    const { code, itemId } = parse(codeParam.extend({ itemId: z.string().min(1).max(64) }), req.params);
+    const { tenant } = await publicListing(prisma, code);
+    const db = scopedDb(prisma, tenant.id);
+    const item = await db.itemType.findFirst({ where: { id: itemId, isActive: true }, select: { imageFileId: true } });
+    return sendPublicImage(reply, item?.imageFileId ? await db.fileObject.findFirst({ where: { id: item.imageFileId, kind: 'ITEM_IMAGE' } }) : null);
+  });
+
+  app.post('/market/reviews/:reviewId/report', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const user = await requireAppUser(prisma, req);
+    await reportReview(prisma, user.id, parse(z.object({ reviewId: z.string().min(1).max(64) }), req.params).reviewId);
+    return reply.status(204).send();
+  });
+
+  app.get('/laundries/:id/review', async (req) => myReview(await member(req)));
+
+  app.put('/laundries/:id/review', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const m = await member(req);
+    return saveReview(m, parse(z.object({ rating: z.number().int().min(1).max(5), comment: z.string().trim().max(500).default('') }), req.body));
+  });
+
+  app.delete('/laundries/:id/review', async (req, reply) => {
+    const m = await member(req);
+    await m.db.review.deleteMany({ where: { customerId: m.customer.id } });
+    return reply.status(204).send();
   });
 
   // ── Account ─────────────────────────────────────────────

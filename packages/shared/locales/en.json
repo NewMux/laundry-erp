@@ -988,7 +988,8 @@
     "packageGarments": "What it covers",
     "addGarment": "Add another item",
     "removeGarment": "Remove",
-    "packageGarmentsHint": "Add more than one item to sell them together, e.g. 10 thobes + 10 shirts. Each is counted separately."
+    "packageGarmentsHint": "Add more than one item to sell them together, e.g. 10 thobes + 10 shirts. Each is counted separately.",
+    "marketplace": "Marketplace"
   },
   "admin": {
     "title": "Ghassla platform",
@@ -1040,7 +1041,27 @@
     "resetLinkTitle": "Password reset link",
     "resetLinkFor": "For {{name}} ({{username}}). Send it only to the owner.",
     "copyLink": "Copy link",
-    "copied": "Copied"
+    "copied": "Copied",
+    "marketplace": "Marketplace",
+    "listings": "Laundry pages",
+    "noListings": "No laundry has opened a page yet.",
+    "approve": "Approve",
+    "sendBack": "Send back",
+    "takeDown": "Take down",
+    "reason": "Reason (the owner sees this)",
+    "approvedNow": "Customers see now",
+    "waitingVersion": "Waiting for approval",
+    "serves": "Also covers",
+    "reviewsReported": "Reported and hidden reviews",
+    "noReported": "No reported reviews.",
+    "reports": "{{n}} reports",
+    "hide": "Hide",
+    "show": "Show again",
+    "keep": "Keep",
+    "requests": "Account requests",
+    "noRequests": "No one is waiting for an account.",
+    "requestsHint": "Laundry owners who asked for an account in the app. Their phone number has been checked with a code.",
+    "markDone": "Mark as done"
   },
   "audit": {
     "title": "Audit log",
@@ -1169,7 +1190,11 @@
     "settings.support_access_revoked": "Support access revoked",
     "data.exported": "All data exported",
     "platform.tenant_updated": "Subscription updated by Ghassla",
-    "platform.support_session": "Ghassla support session"
+    "platform.support_session": "Ghassla support session",
+    "marketplace.listing": "Marketplace page turned on or off",
+    "platform.listing_approved": "Marketplace page approved by Ghassla",
+    "platform.listing_rejected": "Marketplace page sent back by Ghassla",
+    "platform.listing_removed": "Marketplace page taken down by Ghassla"
   },
   "rpt": {
     "profit_loss": "Profit & Loss",
@@ -1484,5 +1509,71 @@
     "payCard": "Card at the counter or on delivery",
     "payCash": "Cash at the counter or on delivery",
     "paymentsHint": "Online card payment and online top-up need a payment gateway, which is not connected yet."
+  },
+  "marketplace": {
+    "title": "Your page in the marketplace",
+    "intro": "People looking for a laundry in the Ghassla app can find you, see your prices and order without a code. Your page also has a web address and a QR code to print.",
+    "enabled": "Show my laundry in the marketplace",
+    "appOff": "Turn on the customer app first (Settings → Customer app), so people who find you can order.",
+    "status": {
+      "OFF": "Not listed",
+      "PENDING": "Waiting for Ghassla",
+      "LIVE": "Live",
+      "CHANGES_PENDING": "Live, changes waiting",
+      "REJECTED": "Needs changes"
+    },
+    "statusHint": {
+      "OFF": "Fill in your page, turn it on and save. Ghassla checks it before customers see it.",
+      "PENDING": "Ghassla is checking your page. Customers will see it once it is approved.",
+      "LIVE": "Customers can find you.",
+      "CHANGES_PENDING": "Customers still see the last approved page while Ghassla checks your changes.",
+      "REJECTED": "Change your page and save to send it again."
+    },
+    "rejected": "Message from Ghassla: {{reason}}",
+    "notVisible": "Your page is approved but hidden, because the customer app is off or your subscription has ended.",
+    "area": "Area",
+    "chooseArea": "Choose an area",
+    "serves": "Drivers also cover",
+    "servesHint": "Optional. People searching in these areas will find you too.",
+    "tagline": "One line about you",
+    "taglineHint": "Shown under your name, for example: Thobes pressed by hand, back next day.",
+    "taglineAr": "One line in Arabic",
+    "about": "About",
+    "aboutAr": "About in Arabic",
+    "pricesNote": "Your prices, hours, phone, logo and driver options come from your other settings and update by themselves.",
+    "web": "Web page and QR code",
+    "webHint": "Anyone with the link can see your page, even without the app.",
+    "openPage": "Open page",
+    "printPoster": "Print poster",
+    "webWhenLive": "Your web page and QR code appear here once Ghassla has approved your page.",
+    "posterScan": "Scan to see our prices and order",
+    "posterScanAr": "امسح الرمز لرؤية أسعارنا والطلب",
+    "offers": "Offers",
+    "offersHint": "Shown on your page. They are not taken off the price by themselves: give the discount when you price the order.",
+    "addOffer": "Add offer",
+    "editOffer": "Edit offer",
+    "noOffers": "No offers yet.",
+    "offerTitle": "Offer",
+    "offerTitleAr": "Offer in Arabic",
+    "offerDetails": "Details",
+    "offerDetailsAr": "Details in Arabic",
+    "startsOn": "Starts",
+    "endsOn": "Ends",
+    "offerActive": "Show this offer",
+    "offerState": {
+      "on": "Showing",
+      "off": "Paused",
+      "ended": "Ended",
+      "later": "Not started"
+    },
+    "reviews": "Reviews",
+    "ratingSummary": "{{average}} from {{total}} reviews",
+    "noReviews": "No reviews yet. Customers can rate you after they get an order back.",
+    "customer": "Customer",
+    "reply": "Reply",
+    "replyPlaceholder": "Write a public reply",
+    "hiddenReview": "Hidden by Ghassla",
+    "copyLink": "Copy link",
+    "copied": "Copied"
   }
 }

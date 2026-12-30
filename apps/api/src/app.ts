@@ -35,7 +35,10 @@ import filesRoutes from './modules/files.routes';
 import exportRoutes from './modules/export.routes';
 import auditRoutes from './modules/audit.routes';
 import cronRoutes from './modules/cron.routes';
+import businessAppRoutes from './modules/business-app.routes';
 import customerAppRoutes from './modules/customer-app.routes';
+import marketplaceRoutes from './modules/marketplace.routes';
+import publicPageRoutes from './modules/public-page.routes';
 import { sendOrderNotices } from './modules/order-notices';
 
 declare module 'fastify' {
@@ -50,7 +53,7 @@ declare module 'fastify' {
 }
 
 /** Mutations still allowed while a tenant is read-only (expired subscription). */
-const READ_ONLY_ALLOW = [/^\/api\/auth\//];
+const READ_ONLY_ALLOW = [/^\/api\/auth\//, /^\/api\/v1\/business\/auth\//];
 
 /** Public pages linked from the customer app and the app stores; static files in apps/web/public. */
 const LEGAL_PAGES = new Set(['privacy', 'terms', 'support']);
@@ -196,7 +199,10 @@ export async function buildApp(prisma: PrismaClient, config: AppConfig): Promise
   await app.register(exportRoutes, { prefix: '/api/export' });
   await app.register(auditRoutes, { prefix: '/api/audit' });
   await app.register(cronRoutes, { prefix: '/api/cron' });
+  await app.register(marketplaceRoutes, { prefix: '/api/marketplace' });
   await app.register(customerAppRoutes, { prefix: '/api/v1' });
+  await app.register(businessAppRoutes, { prefix: '/api/v1/business' });
+  await app.register(publicPageRoutes, { prefix: '/l' });
 
   // Serve the built web app (single-page app) when available: Docker only. On
   // Vercel the "web" service serves it, and @fastify/static is never loaded

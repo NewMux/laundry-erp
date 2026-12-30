@@ -90,6 +90,9 @@ model Tenant {
   devices   Device[]
   sessions  Session[]
   files     FileObject[]
+  listing   MarketListing?
+  offers    Offer[]
+  reviews   Review[]
 }
 
 // ───────────────────────────── Users & access ─────────────────────────────
@@ -161,6 +164,8 @@ model Session {
   tenant      Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   /// Super admin acting inside a tenant via owner-granted support access
   supportMode Boolean  @default(false)
+  /// Signed in from the phone app (bearer token): lasts until it expires instead of ending when idle
+  isApp       Boolean  @default(false)
   ip          String?
   userAgent   String?
   createdAt   DateTime @default(now())
@@ -330,6 +335,7 @@ model Customer {
   walletTxns WalletTransaction[]
   packages   CustomerPackage[]
   payments   Payment[]
+  review     Review?
 
   @@unique([tenantId, mobile])
   @@index([tenantId, name])
@@ -1046,4 +1052,79 @@ model CustomerAddress {
   updatedAt  DateTime @updatedAt
 
   @@index([tenantId, customerId])
+}
+
+// ───────────────────────────── Marketplace ─────────────────────────────
+
+/// A laundry's page in the Ghassla marketplace. The owner edits `draft`; customers only ever see `live`,
+/// which is the copy Ghassla approved.
+model MarketListing {
+  id             String    @id @default(cuid())
+  tenantId       String    @unique
+  tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// The owner wants to be listed
+  enabled        Boolean   @default(false)
+  draft          Json      @default("{}")
+  live           Json?
+  /// Set while `draft` waits for approval
+  submittedAt    DateTime?
+  reviewedAt     DateTime?
+  reviewedByName String?
+  /// Why Ghassla sent it back or took it down
+  rejectReason   String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+/// Something a laundry advertises on its page. Shown only: staff apply it when they price the order.
+model Offer {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  title     String
+  titleAr   String   @default("")
+  details   String   @default("")
+  detailsAr String   @default("")
+  /// Bahrain dates, YYYY-MM-DD, both inclusive
+  startsOn  String?
+  endsOn    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+/// A customer's rating of a laundry: one per customer, only after an order was handed back to them.
+model Review {
+  id         String    @id @default(cuid())
+  tenantId   String
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerId String    @unique
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  rating     Int
+  comment    String    @default("")
+  reply      String?
+  repliedAt  DateTime?
+  /// Hidden by Ghassla (never by the laundry)
+  hidden     Boolean   @default(false)
+  /// App accounts that reported it
+  reportedBy String[]  @default([])
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([tenantId, createdAt])
+}
+
+/// An owner who asked for an account from the app while public signup is closed.
+model SignupRequest {
+  id        String    @id @default(cuid())
+  shopName  String
+  ownerName String
+  /// digits incl. country code; verified with a one-time code
+  phone     String    @unique
+  area      String?
+  handledAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 }

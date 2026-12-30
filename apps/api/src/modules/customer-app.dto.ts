@@ -21,7 +21,7 @@ export interface Text {
   en: string;
   ar: string;
 }
-const text = (en: string, ar?: string | null): Text => ({ en, ar: ar?.trim() || en });
+export const text = (en: string, ar?: string | null): Text => ({ en, ar: ar?.trim() || en });
 
 /** Illustrations the app ships with (GarmentIconKey in laundry-customer-app); anything else shows as the generic hanger. */
 const APP_ICONS = new Set([
@@ -51,7 +51,7 @@ export const fils = (v: unknown) => toFils(num(v as never));
 
 // ───────────────────────────── Laundry ─────────────────────────────
 
-function workingHoursOf(t: Pick<Tenant, 'workingHours'>): WorkingHours {
+export function workingHoursOf(t: Pick<Tenant, 'workingHours'>): WorkingHours {
   const wh = t.workingHours as unknown as WorkingHours;
   return wh && typeof wh === 'object' && 'sun' in wh ? wh : DEFAULT_WORKING_HOURS;
 }
@@ -74,7 +74,7 @@ function hoursText(wh: WorkingHours): Text {
   return { en: fmt(DAY_EN, 'closed'), ar: fmt(DAY_AR, 'مغلق') };
 }
 
-function openingHours(wh: WorkingHours) {
+export function openingHours(wh: WorkingHours) {
   const rules: { days: number[]; open: string; close: string }[] = [];
   WEEKDAYS.forEach((d, i) => {
     const day = wh[d];
