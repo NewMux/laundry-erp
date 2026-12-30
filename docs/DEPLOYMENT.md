@@ -235,6 +235,14 @@ Public signup is **off** by default (`PUBLIC_SIGNUP` unset or `false`): `/signup
 4. Send the owner the shop code, username and temporary password (they change it at first sign-in), or issue a **Reset link** instead.
 5. If the shop will use the customer app, the owner turns on Settings → Customer app and gives customers the shop code.
 
+Owners can also ask for an account in the app. While `PUBLIC_SIGNUP` is off, the app verifies their mobile number and stores a request; it appears in the platform admin under Marketplace. Call them, create the shop as above, and mark the request handled. With `PUBLIC_SIGNUP=true` the app opens a trial account straight away.
+
+### Marketplace
+
+A laundry shows in the app's search and on its web page (`/l/<code>`) only when the customer app is on, the owner has filled in **Settings → Marketplace** (or *My shop* in the app) and turned it on, and Ghassla has approved the text in the platform admin. Later text changes wait for approval while the approved text keeps showing.
+
+The platform admin's Marketplace section also lists reported reviews (hide or keep) and owners who asked to close their account. A close request takes the page down at once; it deletes nothing. Agree the handover of the records with the owner (Settings → export), then suspend the shop.
+
 To let laundries sign themselves up for a trial instead, set `PUBLIC_SIGNUP=true` (and turn on the bot check below).
 
 ### Signup bot check

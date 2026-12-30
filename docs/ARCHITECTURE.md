@@ -78,9 +78,13 @@ The barcode library (bwip-js, ~900 kB) lives in `@laundry/shared/print` and is o
 
 React 19, Vite, Tailwind 4, react-router, TanStack Query. Every route is lazy-loaded. A manual service worker and manifest make it installable (PWA); API calls are never cached. USB barcode scanners are handled as fast keyboard bursts; the camera scanner (zxing) loads only on the scan page. Every string comes from `en.json` through i18next (`npm run check:i18n` fails the build if a key is missing), so a second language is a translation file, not a refactor. Customer names and notes accept Arabic text and are rendered with `bidi` isolation. The server uses the same `en.json` for PDFs and report headings.
 
+## Marketplace and the owner's app
+
+`marketplace.service.ts` holds the one rule for who is visible (customer app on, not suspended, listing on and approved, no close request); the app's search, laundry pages and the public web page all use it. A listing has a `draft` the owner edits and a `live` copy Ghassla approved. The first order from a listed laundry creates the customer there. `/api/v1/business/*` serves the laundry side of the app: sign-in returns a token for the same `Session` the web uses, so roles, read-only mode and the audit log apply unchanged, and orders and money go through the same services as the web.
+
 ## Data model (Prisma)
 
-`Plan`, `Tenant`, `Role`, `User`, `Session`, `Device`, `AuditLog`, `FileObject` · `ItemType`, `ServiceType`, `PriceListEntry` · `Customer`, `WalletTransaction`, `Package`, `CustomerPackage` · `Order`, `OrderItem`, `OrderPiece`, `OrderEvent`, `Payment`, `CashClosing` · `ExpenseCategory`, `Expense`, `RecurringExpense` · `Employee`, `EmployeeDocument`, `Attendance`, `EmployeeAdjustment`, `PayrollRun`, `PayrollItem`, `LeaveRecord`.
+`Plan`, `Tenant`, `Role`, `User`, `Session`, `Device`, `AuditLog`, `FileObject` · `ItemType`, `ServiceType`, `PriceListEntry` · `Customer`, `WalletTransaction`, `Package`, `CustomerPackage` · `Order`, `OrderItem`, `OrderPiece`, `OrderEvent`, `Payment`, `CashClosing` · `ExpenseCategory`, `Expense`, `RecurringExpense` · `MarketListing`, `Offer`, `Review`, `SignupRequest` · `Employee`, `EmployeeDocument`, `Attendance`, `EmployeeAdjustment`, `PayrollRun`, `PayrollItem`, `LeaveRecord`.
 
 ## Ready for later phases
 
