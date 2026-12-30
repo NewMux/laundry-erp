@@ -3,8 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AREAS, isValidMobile, normalizeMobile } from '@laundry/shared';
 import { issueOtp, verifyOtp } from '../lib/app-auth';
-import { loadAppAuth, requireTenant } from '../lib/context';
-import { AppError } from '../lib/errors';
+import { audit, loadAppAuth, requireTenant } from '../lib/context';
+import { AppError, forbidden } from '../lib/errors';
 import { checkPasswordLogin, createStaffAppSession, recordLogin } from '../lib/staff-login';
 import { parse } from '../lib/validate';
 import { createTenant } from '../seed/tenant-setup';
@@ -67,8 +67,21 @@ export default async function businessAppRoutes(app: FastifyInstance) {
   });
 
   app.get('/me', async (req) => {
-    requireTenant(req);
-    return meDto(req.auth);
+    const a = requireTenant(req);
+    return { ...meDto(a), closeRequestedAt: a.tenant.closeRequestedAt };
+  });
+
+  /**
+   * The owner asks for the account to be closed (or changes their mind). The marketplace page goes down at once;
+   * Ghassla closes the account itself, because invoices have to be handed over and kept for the tax authority.
+   */
+  app.post('/auth/close', async (req) => {
+    const a = requireTenant(req);
+    if (a.roleKey !== 'OWNER') throw forbidden('Only the owner can close the account');
+    const { close } = parse(z.object({ close: z.boolean() }), req.body);
+    await prisma.tenant.update({ where: { id: a.tenant.id }, data: { closeRequestedAt: close ? (a.tenant.closeRequestedAt ?? new Date()) : null } });
+    await audit(app.tdb(req), req, close ? 'account.close_requested' : 'account.close_cancelled', 'tenant', a.tenant.id);
+    return { ok: true };
   });
 
   // ── Opening an account from the app ─────────────────────

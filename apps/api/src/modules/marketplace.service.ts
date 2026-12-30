@@ -18,7 +18,7 @@ type Listed = MarketListing & { tenant: Tenant };
  */
 export function isPublic(l: Pick<MarketListing, 'enabled' | 'live'>, t: Tenant): boolean {
   const sub = subscriptionInfo(t);
-  return l.enabled && parseListing(l.live) !== null && !!t.customerCode && !sub.readOnly && parseSettings(t.settings).customerApp.enabled;
+  return l.enabled && !t.closeRequestedAt && parseListing(l.live) !== null && !!t.customerCode && !sub.readOnly && parseSettings(t.settings).customerApp.enabled;
 }
 
 const areaOut = (id: string) => {

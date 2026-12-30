@@ -12,6 +12,7 @@ type Listing = { tenantId: string; name: string; nameAr: string | null; code: st
 type Data = {
   listings: Listing[];
   reviews: { id: string; shop: string; rating: number; comment: string; hidden: boolean; reports: number; createdAt: string }[];
+  closing: { id: string; name: string; phone: string | null; closeRequestedAt: string }[];
   requests: { id: string; shopName: string; ownerName: string; phone: string; area: string | null; createdAt: string }[];
 };
 
@@ -62,6 +63,21 @@ export function MarketplaceAdmin() {
   const d = q.data;
   return (
     <div className="space-y-4">
+      {d.closing.length > 0 && (
+        <Card title={t('admin.closing')}>
+          <p className="text-sm text-slate-500">{t('admin.closingHint')}</p>
+          <ul className="divide-y divide-slate-100">
+            {d.closing.map((c) => (
+              <li key={c.id} className="flex flex-wrap justify-between gap-2 py-2">
+                <span className="font-medium bidi">{c.name}</span>
+                <span className="text-sm text-slate-600">
+                  {c.phone && <bdi dir="ltr">{c.phone}</bdi>} · {date(c.closeRequestedAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card title={t('admin.listings')}>
         {d.listings.length === 0 && <p className="text-sm text-slate-500">{t('admin.noListings')}</p>}
         <ul className="divide-y divide-slate-100">

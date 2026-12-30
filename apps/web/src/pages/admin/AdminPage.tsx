@@ -22,7 +22,7 @@ export default function AdminPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<'tenants' | 'marketplace' | 'plans'>('tenants');
   const market = useMarketplaceAdmin().data;
-  const waiting = market ? market.listings.filter((l) => l.submittedAt).length + market.requests.length + market.reviews.filter((r) => !r.hidden).length : 0;
+  const waiting = market ? market.listings.filter((l) => l.submittedAt).length + market.requests.length + market.closing.length + market.reviews.filter((r) => !r.hidden).length : 0;
   const logout = async () => {
     await api.post('/api/auth/logout');
     qc.clear();

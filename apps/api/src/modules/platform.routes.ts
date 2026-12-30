@@ -244,7 +244,7 @@ export default async function platformRoutes(app: FastifyInstance) {
   // ───── Marketplace: approving laundry pages, reported reviews, account requests ─────
 
   app.get('/marketplace', async () => {
-    const [listings, reviews, requests] = await Promise.all([
+    const [listings, reviews, requests, closing] = await Promise.all([
       prisma.marketListing.findMany({ include: { tenant: true }, orderBy: [{ submittedAt: { sort: 'asc', nulls: 'last' } }, { updatedAt: 'desc' }] }),
       prisma.review.findMany({
         where: { OR: [{ hidden: true }, { reportedBy: { isEmpty: false } }] },
@@ -253,8 +253,10 @@ export default async function platformRoutes(app: FastifyInstance) {
         take: 100,
       }),
       prisma.signupRequest.findMany({ where: { handledAt: null }, orderBy: { createdAt: 'asc' }, take: 100 }),
+      prisma.tenant.findMany({ where: { closeRequestedAt: { not: null } }, select: { id: true, name: true, phone: true, closeRequestedAt: true }, orderBy: { closeRequestedAt: 'asc' } }),
     ]);
     return {
+      closing,
       listings: listings.map((l) => ({ tenantId: l.tenantId, name: l.tenant.name, nameAr: l.tenant.nameAr, code: l.tenant.customerCode, reviewedAt: l.reviewedAt, reviewedByName: l.reviewedByName, ...listingState(l, l.tenant) })),
       reviews: reviews.map((r) => ({ id: r.id, shop: r.tenant.name, rating: r.rating, comment: r.comment, hidden: r.hidden, reports: r.reportedBy.length, createdAt: r.createdAt })),
       requests,

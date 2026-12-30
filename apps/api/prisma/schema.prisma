@@ -54,6 +54,8 @@ model Tenant {
   name                      String
   /// Arabic shop name shown in the customer app
   nameAr                    String?
+  /// The owner asked, from the phone app, for the account to be closed. Ghassla does it after a call.
+  closeRequestedAt          DateTime?
   /// 6-character code customers type or scan to join this shop in the customer app
   customerCode              String?                   @unique
   logoFileId                String?

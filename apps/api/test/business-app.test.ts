@@ -93,6 +93,21 @@ describe('signing in on the phone', () => {
   });
 });
 
+describe('closing the account', () => {
+  it('only the owner can ask, Ghassla sees it, and it can be taken back', async () => {
+    const shop = await createShop(prisma);
+    const token = await signIn(shop.slug);
+    expect((await biz('POST', '/auth/close', { close: true }, await signIn(shop.slug, 'worker'))).status).toBe(403);
+    expect((await biz('POST', '/auth/close', { close: true }, token)).status).toBe(200);
+    expect((await biz('GET', '/me', undefined, token)).json.closeRequestedAt).toBeTruthy();
+    const admin = await new Client(app).login(null, 'admin@newmux.test', 'AdminPass123!');
+    const closing = async () => (await admin.get('/api/platform/marketplace')).json.closing.map((c: any) => c.id);
+    expect(await closing()).toContain(shop.tenant.id);
+    await biz('POST', '/auth/close', { close: false }, token);
+    expect(await closing()).not.toContain(shop.tenant.id);
+  });
+});
+
 describe('opening an account from the app', () => {
   const form = (phone: string, over: object = {}) => ({ shopName: 'Al Noor Laundry', ownerName: 'Noor', area: 'riffa', phone, otp: OTP, email: `${uniq('noor')}@example.test`, password: 'password123', ...over });
 
