@@ -5,11 +5,14 @@ import { AREAS, isValidMobile, normalizeMobile } from '@laundry/shared';
 import { issueOtp, verifyOtp } from '../lib/app-auth';
 import { audit, loadAppAuth, requireTenant } from '../lib/context';
 import { AppError, forbidden } from '../lib/errors';
+import { isExpoPushToken } from '../lib/push';
 import { checkPasswordLogin, createStaffAppSession, recordLogin } from '../lib/staff-login';
 import { parse } from '../lib/validate';
 import { createTenant } from '../seed/tenant-setup';
 import { meDto } from './auth.routes';
 import catalogRoutes from './catalog.routes';
+import deliveriesRoutes from './deliveries.routes';
+import growthRoutes from './growth.routes';
 import customersRoutes from './customers.routes';
 import dashboardRoutes from './dashboard.routes';
 import filesRoutes from './files.routes';
@@ -69,6 +72,23 @@ export default async function businessAppRoutes(app: FastifyInstance) {
   app.get('/me', async (req) => {
     const a = requireTenant(req);
     return { ...meDto(a), closeRequestedAt: a.tenant.closeRequestedAt };
+  });
+
+  // ── Alerts on this phone ────────────────────────────────
+
+  app.post('/push-tokens', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+    const a = requireTenant(req);
+    const body = parse(z.object({ token: z.string().max(200).refine(isExpoPushToken, 'Not an Expo push token'), platform: z.enum(['ios', 'android']), lang: z.enum(['en', 'ar']).default('en') }), req.body);
+    const mine = { tenantId: a.tenant.id, userId: a.user.id, platform: body.platform, lang: body.lang };
+    await prisma.staffPushToken.upsert({ where: { token: body.token }, update: mine, create: { ...mine, token: body.token } });
+    return { ok: true };
+  });
+
+  app.delete('/push-tokens/:token', async (req) => {
+    const a = requireTenant(req);
+    const { token } = parse(z.object({ token: z.string().min(1).max(200) }), req.params);
+    await prisma.staffPushToken.deleteMany({ where: { token, userId: a.user.id } });
+    return { ok: true };
   });
 
   /**
@@ -147,4 +167,6 @@ export default async function businessAppRoutes(app: FastifyInstance) {
   await app.register(settingsRoutes, { prefix: '/settings' });
   await app.register(marketplaceRoutes, { prefix: '/marketplace' });
   await app.register(filesRoutes, { prefix: '/files' });
+  await app.register(deliveriesRoutes, { prefix: '/deliveries' });
+  await app.register(growthRoutes, { prefix: '/growth' });
 }

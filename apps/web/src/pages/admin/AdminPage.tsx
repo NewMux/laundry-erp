@@ -10,6 +10,7 @@ import { date, dateTime, money } from '../../lib/format';
 import { useDebounced } from '../../lib/hooks';
 import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Modal, MoneyInput, Select, Stat, Switch, Tabs, Textarea } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { FeesAdmin, ServiceAdmin, useServiceAdmin } from './ServiceAdmin';
 import { MarketplaceAdmin, useMarketplaceAdmin } from './MarketplaceAdmin';
 
 const STATE_COLOR: Record<string, string> = { TRIAL: 'amber', ACTIVE: 'green', EXPIRED: 'red', SUSPENDED: 'dark' };
@@ -20,9 +21,10 @@ export default function AdminPage() {
   const { me } = useAuth();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<'tenants' | 'marketplace' | 'plans'>('tenants');
+  const [tab, setTab] = useState<'tenants' | 'marketplace' | 'service' | 'fees' | 'plans'>('tenants');
   const market = useMarketplaceAdmin().data;
   const waiting = market ? market.listings.filter((l) => l.submittedAt).length + market.requests.length + market.closing.length + market.reviews.filter((r) => !r.hidden).length : 0;
+  const escalated = useServiceAdmin().data?.escalated.length;
   const logout = async () => {
     await api.post('/api/auth/logout');
     qc.clear();
@@ -43,8 +45,8 @@ export default function AdminPage() {
       </header>
       <div className="mx-auto max-w-7xl p-3 md:p-6">
         <Overview />
-        <Tabs className="my-4" value={tab} onChange={setTab} tabs={[{ value: 'tenants', label: t('admin.tenants') }, { value: 'marketplace', label: t('admin.marketplace'), count: waiting || undefined }, { value: 'plans', label: t('admin.plans') }]} />
-        {tab === 'tenants' ? <Tenants /> : tab === 'marketplace' ? <MarketplaceAdmin /> : <Plans />}
+        <Tabs className="my-4" value={tab} onChange={setTab} tabs={[{ value: 'tenants', label: t('admin.tenants') }, { value: 'marketplace', label: t('admin.marketplace'), count: waiting || undefined }, { value: 'service', label: t('service.title'), count: escalated || undefined }, { value: 'fees', label: t('fees.adminTab') }, { value: 'plans', label: t('admin.plans') }]} />
+        {tab === 'tenants' ? <Tenants /> : tab === 'marketplace' ? <MarketplaceAdmin /> : tab === 'service' ? <ServiceAdmin /> : tab === 'fees' ? <FeesAdmin /> : <Plans />}
       </div>
     </div>
   );
@@ -159,6 +161,8 @@ function TenantModal({ id, onClose }: { id: string | null; onClose: () => void }
       subscriptionPaymentStatus: tn.subscriptionPaymentStatus,
       maxUsersOverride: tn.maxUsersOverride ?? '',
       adminNotes: tn.adminNotes ?? '',
+      commissionPercent: String(Number(tn.commissionPercent)),
+      commissionOn: tn.commissionOn,
     });
   }
   const refresh = () => {
@@ -177,6 +181,8 @@ function TenantModal({ id, onClose }: { id: string | null; onClose: () => void }
         subscriptionPaymentStatus: v.subscriptionPaymentStatus,
         maxUsersOverride: v.maxUsersOverride === '' ? null : Number(v.maxUsersOverride),
         adminNotes: v.adminNotes,
+        commissionPercent: Number(v.commissionPercent) || 0,
+        commissionOn: v.commissionOn,
       }),
     onSuccess: () => {
       toast.success(t('common.saved'));
@@ -285,6 +291,15 @@ function TenantModal({ id, onClose }: { id: string | null; onClose: () => void }
             </Field>
             <Field label={t('admin.maxUsersOverride')}>
               <Input inputMode="numeric" value={v.maxUsersOverride} onChange={(e) => setV({ ...v, maxUsersOverride: e.target.value.replace(/\D/g, '') })} />
+            </Field>
+            <Field label={t('fees.percent')} hint={t('fees.percentHint')}>
+              <Input inputMode="decimal" value={v.commissionPercent} onChange={(e) => setV({ ...v, commissionPercent: e.target.value.replace(/[^\d.]/g, '') })} />
+            </Field>
+            <Field label={t('fees.appliesTo')}>
+              <Select value={v.commissionOn} onChange={(e) => setV({ ...v, commissionOn: e.target.value })}>
+                <option value="MARKET">{t('fees.on.MARKET')}</option>
+                <option value="APP">{t('fees.on.APP')}</option>
+              </Select>
             </Field>
           </div>
           <Field label={t('admin.notes')}>

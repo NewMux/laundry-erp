@@ -48,6 +48,8 @@
   "crons": [
     { "path": "/api/cron/recurring-expenses", "schedule": "5 21 * * *" },
     { "path": "/api/cron/package-expiry", "schedule": "15 21 * * *" },
-    { "path": "/api/cron/session-cleanup", "schedule": "25 21 * * *" }
+    { "path": "/api/cron/session-cleanup", "schedule": "25 21 * * *" },
+    { "path": "/api/cron/morning-alerts", "schedule": "40 4 * * *" },
+    { "path": "/api/cron/repeat-orders", "schedule": "10 5 * * *" }
   ]
 }

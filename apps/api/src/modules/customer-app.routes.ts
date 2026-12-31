@@ -1,14 +1,17 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { FileObject } from '@prisma/client';
 import { z } from 'zod';
-import { normalizeMobile, isValidMobile } from '@laundry/shared';
+import { ISSUE_KINDS, REPEAT_DAYS, normalizeMobile, isValidMobile } from '@laundry/shared';
 import { createAppSession, issueOtp, requireAppUser, verifyOtp } from '../lib/app-auth';
 import { scopedDb } from '../lib/context';
 import { AppError } from '../lib/errors';
 import { readFile } from '../lib/files';
 import { isExpoPushToken } from '../lib/push';
 import { parse } from '../lib/validate';
-import { ORDER_INCLUDE, addressDto, creditPackageDto, fils, itemLooks, laundryDto, orderDto, packageDto, transactionDto } from './customer-app.dto';
+import { referralCodeOf } from './growth.service';
+import { createRepeat, listRepeats } from './repeat.service';
+import { notifyStaff } from './staff-notices';
+import { ORDER_INCLUDE, addressDto, canEscalate, canReport, creditPackageDto, fils, itemLooks, laundryDto, orderDto, packageDto, transactionDto } from './customer-app.dto';
 import {
   announceArrival,
   assertWritable,
@@ -47,6 +50,9 @@ export default async function customerAppRoutes(app: FastifyInstance) {
     return phone;
   };
 
+  /** Whether they found the shop in the marketplace or had its code (Ghassla's fee depends on it). */
+  const joinedFrom = z.enum(['market', 'code']).default('code');
+
   async function membership(m: Member) {
     const [customer, packages, addresses] = await Promise.all([
       m.db.customer.findFirstOrThrow({ where: { id: m.customer.id } }),
@@ -70,7 +76,7 @@ export default async function customerAppRoutes(app: FastifyInstance) {
     const draft = o ? null : await m.db.order.findFirst({ where: { id: orderId, customerId: m.customer.id, source: 'APP' }, include: ORDER_INCLUDE });
     const found = o ?? draft;
     if (!found) throw new AppError(404, 'not_found', 'Order not found');
-    return orderDto(found, found.payments, await itemLooks(m.db, [found]));
+    return orderDto(found, found.payments, await itemLooks(m.db, [found]), app.config.appSecret);
   }
 
   // ── Public ──────────────────────────────────────────────
@@ -88,12 +94,12 @@ export default async function customerAppRoutes(app: FastifyInstance) {
   });
 
   app.post('/auth/verify', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
-    const body = parse(z.object({ phone: z.string().min(6).max(20), laundryCode: z.string().min(1).max(20), otp: z.string().min(4).max(8) }), req.body);
+    const body = parse(z.object({ phone: z.string().min(6).max(20), laundryCode: z.string().min(1).max(20), otp: z.string().min(4).max(8), from: joinedFrom }), req.body);
     const phone = phoneOf(body.phone);
     const tenant = await tenantByCode(prisma, body.laundryCode);
     await verifyOtp(prisma, app.config.appSecret, phone, body.otp);
     const user = await prisma.appUser.upsert({ where: { phone }, update: {}, create: { phone } });
-    const { customer } = await joinShop(prisma, user, tenant);
+    const { customer } = await joinShop(prisma, user, tenant, body.from === 'market');
     // A shop that already knows this customer by name fills in the account's name.
     let name = user.name;
     if (!name && customer.name && customer.name !== `+${phone}` && !customer.name.startsWith('+')) {
@@ -166,9 +172,9 @@ export default async function customerAppRoutes(app: FastifyInstance) {
 
   app.post('/laundries/join', async (req) => {
     const user = await requireAppUser(prisma, req);
-    const { code } = parse(z.object({ code: z.string().min(1).max(20) }), req.body);
+    const { code, from } = parse(z.object({ code: z.string().min(1).max(20), from: joinedFrom }), req.body);
     const tenant = await tenantByCode(prisma, code);
-    await joinShop(prisma, user, tenant);
+    await joinShop(prisma, user, tenant, from === 'market');
     const m = await memberOf(prisma, user, tenant.id);
     return { laundry: await laundryDto(m.db, tenant), membership: await membership(m) };
   });
@@ -279,6 +285,7 @@ export default async function customerAppRoutes(app: FastifyInstance) {
     lines: z.array(lineSchema).min(1).max(100),
     express: z.boolean().default(false),
     handover: handoverSchema,
+    code: z.string().max(40).nullish(),
   });
   const slotSchema = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), slotId: z.string().min(1).max(20) });
 
@@ -291,7 +298,7 @@ export default async function customerAppRoutes(app: FastifyInstance) {
       take: 200,
     });
     const looks = await itemLooks(m.db, orders);
-    return orders.map((o) => orderDto(o, o.payments, looks));
+    return orders.map((o) => orderDto(o, o.payments, looks, app.config.appSecret));
   });
 
   app.get('/laundries/:id/orders/:orderId', async (req) => {
@@ -321,7 +328,12 @@ export default async function customerAppRoutes(app: FastifyInstance) {
       req.body,
     );
     const id = await placeOrder(m, body);
-    return loadOrder(m, id);
+    const o = await loadOrder(m, id);
+    // A repeated request (same key) finds the order already placed; tell the shop once.
+    if (Date.now() - Date.parse(o.createdAt) < 30_000) {
+      await notifyStaff(app, m.tenant.id, 'new_order', { name: m.customer.name, no: o.number }, { any: [['pos', 'create'], ['tracking', 'edit']] }, { orderId: id });
+    }
+    return o;
   });
 
   app.post('/laundries/:id/orders/:orderId/cancel', async (req) => {
@@ -338,7 +350,65 @@ export default async function customerAppRoutes(app: FastifyInstance) {
     const { orderId } = parse(z.object({ orderId: z.string().min(1).max(64) }), req.params);
     const { plate } = parse(z.object({ plate: z.string().trim().min(1).max(40) }), req.body);
     await announceArrival(m, orderId, plate);
+    const o = await loadOrder(m, orderId);
+    await notifyStaff(app, m.tenant.id, 'outside', { name: m.customer.name, no: o.number }, { any: [['delivery', 'create']] }, { orderId });
+    return o;
+  });
+
+  // ── Problems with an order ──────────────────────────────
+
+  app.post('/laundries/:id/orders/:orderId/issues', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const m = await member(req);
+    const { orderId } = parse(z.object({ orderId: z.string().min(1).max(64) }), req.params);
+    const body = parse(z.object({ kind: z.enum(ISSUE_KINDS), text: z.string().trim().max(500).default('') }), req.body);
+    await m.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM "Order" WHERE id = ${orderId} AND "tenantId" = ${m.tenant.id} FOR UPDATE`;
+      const o = await tx.order.findFirst({ where: { id: orderId, customerId: m.customer.id }, include: { issues: true } });
+      if (!o) throw new AppError(404, 'not_found', 'Order not found');
+      if (!canReport(o, o.issues.some((i) => !i.resolvedAt))) throw new AppError(409, 'invalid_order', 'You can’t report a problem with this order');
+      await tx.orderIssue.create({ data: { tenantId: m.tenant.id, orderId, customerId: m.customer.id, kind: body.kind, text: body.text } });
+    });
+    const o = await loadOrder(m, orderId);
+    await notifyStaff(app, m.tenant.id, 'issue', { name: m.customer.name, no: o.number }, { any: [['customers', 'edit']] }, { screen: 'issues' });
+    return o;
+  });
+
+  /** The laundry didn't sort it out: Ghassla looks at it. */
+  app.post('/laundries/:id/orders/:orderId/issues/:issueId/escalate', async (req) => {
+    const m = await member(req);
+    const { orderId, issueId } = parse(z.object({ orderId: z.string().min(1).max(64), issueId: z.string().min(1).max(64) }), req.params);
+    const issue = await m.db.orderIssue.findFirst({ where: { id: issueId, orderId, customerId: m.customer.id } });
+    if (!issue) throw new AppError(404, 'not_found', 'Problem not found');
+    if (!canEscalate(issue)) throw new AppError(409, 'invalid_order', 'Give the laundry a day to answer first');
+    // It is open again until Ghassla closes it.
+    await m.db.orderIssue.update({ where: { id: issueId }, data: { escalatedAt: new Date(), resolvedAt: null } });
     return loadOrder(m, orderId);
+  });
+
+  // ── Bring a friend, repeat orders ───────────────────────
+
+  app.get('/laundries/:id/referral', async (req) => {
+    const m = await member(req);
+    if (!m.settings.customerApp.referral.enabled) throw new AppError(404, 'not_found', 'This laundry has no friend offer');
+    const friends = await m.db.order.count({ where: { referrerId: m.customer.id, status: 'DELIVERED' } });
+    return { code: await referralCodeOf(m.db, m.customer), friends };
+  });
+
+  app.get('/laundries/:id/repeats', async (req) => listRepeats(await member(req)));
+
+  app.post('/laundries/:id/repeats', async (req) => {
+    const m = await member(req);
+    assertWritable(m);
+    const body = parse(z.object({ orderId: z.string().min(1).max(64), everyDays: z.number().refine((d) => (REPEAT_DAYS as readonly number[]).includes(d)) }), req.body);
+    await createRepeat(m, body.orderId, body.everyDays);
+    return listRepeats(m);
+  });
+
+  app.delete('/laundries/:id/repeats/:repeatId', async (req) => {
+    const m = await member(req);
+    const { repeatId } = parse(z.object({ repeatId: z.string().min(1).max(64) }), req.params);
+    await m.db.repeatOrder.deleteMany({ where: { id: repeatId, customerId: m.customer.id } });
+    return listRepeats(m);
   });
 
   // ── Addresses ───────────────────────────────────────────

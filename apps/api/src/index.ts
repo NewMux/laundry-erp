@@ -15,7 +15,7 @@ async function main() {
   await ensurePlans(prisma);
   await ensureSuperAdmin(prisma, config.superAdminEmail, config.superAdminPassword);
   const app = await buildApp(prisma, config);
-  const timer = scheduleJobs(prisma, app.log);
+  const timer = scheduleJobs(app);
   const close = async () => {
     clearInterval(timer);
     await app.close();

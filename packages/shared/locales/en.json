@@ -175,7 +175,9 @@
     "plans": "Plans",
     "audit": "Audit log",
     "help": "Help",
-    "appOrders": "App orders"
+    "appOrders": "App orders",
+    "drivers": "Drivers",
+    "problems": "Problems"
   },
   "shell": {
     "productName": "Ghassla",
@@ -473,7 +475,8 @@
       "PAYMENT": "Payment",
       "WHATSAPP": "WhatsApp message",
       "HANDOVER": "Handover",
-      "APP_PLACED": "Placed in the customer app"
+      "APP_PLACED": "Placed in the customer app",
+      "DRIVER": "Driver"
     },
     "tagReprint": "Reprint tags",
     "piece": "Piece {{no}}",
@@ -608,7 +611,10 @@
       "REFUND": "Refunded",
       "ADJUSTMENT": "Adjustment",
       "EXPIRY": "Bonus expired",
-      "TOPUP_VOID": "Top-up cancelled"
+      "TOPUP_VOID": "Top-up cancelled",
+      "LATE_CREDIT": "Late order credit",
+      "REFERRAL": "Friend’s first order",
+      "GOODWILL": "Goodwill credit"
     },
     "itemsLeft": "{{left}} of {{total}} items left",
     "expires": "Expires {{date}}",
@@ -957,7 +963,8 @@
       "payroll": "Payroll",
       "users": "Users & roles",
       "settings": "Settings",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "driving": "Driving (own stops)"
     },
     "caps": {
       "viewPrices": "See prices",
@@ -989,7 +996,9 @@
     "addGarment": "Add another item",
     "removeGarment": "Remove",
     "packageGarmentsHint": "Add more than one item to sell them together, e.g. 10 thobes + 10 shirts. Each is counted separately.",
-    "marketplace": "Marketplace"
+    "marketplace": "Marketplace",
+    "rewards": "Offers & rewards",
+    "fees": "Ghassla fees"
   },
   "admin": {
     "title": "Ghassla platform",
@@ -1422,7 +1431,10 @@
       "REFUND": "Balance refunded",
       "ADJUSTMENT": "Adjustment",
       "EXPIRY": "Bonus expired",
-      "TOPUP_VOID": "Top-up cancelled"
+      "TOPUP_VOID": "Top-up cancelled",
+      "LATE_CREDIT": "Late order credit",
+      "REFERRAL": "Friend’s first order",
+      "GOODWILL": "Goodwill credit"
     },
     "bonus": "bonus {{amount}}"
   },
@@ -1441,7 +1453,8 @@
       "AWAITING_DROPOFF": "Waiting for drop-off",
       "AWAITING_PICKUP": "Pickup booked",
       "PICKUP_EN_ROUTE": "Driver on the way",
-      "OUT_FOR_DELIVERY": "Out for delivery"
+      "OUT_FOR_DELIVERY": "Out for delivery",
+      "PICKED_UP": "With the driver"
     },
     "inbox": "App orders",
     "inboxHint": "Orders customers placed in the app. Receive them when the clothes are in the shop.",
@@ -1579,5 +1592,141 @@
     "hiddenReview": "Hidden by Ghassla",
     "copyLink": "Copy link",
     "copied": "Copied"
+  },
+  "drivers": {
+    "title": "Drivers",
+    "hint": "Pickups and deliveries, in the order of their time windows.",
+    "addHint": "Add a user with the Driver role under Settings → Users. They sign in to the app and see only their own stops.",
+    "pickups": "Pickups",
+    "deliveries": "Deliveries",
+    "noPickups": "Nothing to collect",
+    "noDeliveries": "Nothing to deliver",
+    "late": "Late",
+    "tries": "Missed {{n}}×",
+    "pieces": "{{n}} pcs",
+    "state": {
+      "WAITING": "Waiting",
+      "ON_THE_WAY": "On the way",
+      "COLLECTED": "With the driver"
+    },
+    "collect": "Collect {{amount}}",
+    "map": "Open map",
+    "driver": "Driver",
+    "nobody": "No driver yet",
+    "start": "On the way",
+    "undo": "Not going",
+    "missed": "Nobody there",
+    "collected": "Got the clothes",
+    "delivered": "Handed over",
+    "bringIn": "Receive it when the driver is back",
+    "handOver": "Hand over to {{name}}",
+    "code": "Customer’s code",
+    "codeHint": "The 4 digits in the customer’s app. No code? Write who took the order.",
+    "takenBy": "Taken by",
+    "paidBy": "Paid by",
+    "paidAndDelivered": "Got {{amount}}, handed over",
+    "codeGiven": "Code given"
+  },
+  "problems": {
+    "title": "Problems",
+    "hint": "Reported by customers in the app. If one isn’t solved within a day, the customer can ask Ghassla to step in.",
+    "open": "Open",
+    "done": "Closed",
+    "empty": {
+      "open": "No open problems",
+      "done": "Nothing closed yet"
+    },
+    "kind": {
+      "LATE": "Late",
+      "MISSING": "Something is missing",
+      "DAMAGED": "Damaged",
+      "NOT_CLEAN": "Not clean",
+      "PRICE": "Wrong price",
+      "OTHER": "Something else"
+    },
+    "escalated": "Ghassla is looking at it",
+    "answer": "Answer",
+    "send": "Send answer",
+    "reply": "Your answer",
+    "credit": "Give wallet credit (BHD)",
+    "creditHint": "Optional. The customer can use it on their next order.",
+    "credited": "{{amount}} credit",
+    "resolve": "This closes the problem",
+    "ghasslaCloses": "The customer asked Ghassla to step in, so Ghassla closes this one."
+  },
+  "rewards": {
+    "promos": "Promo codes",
+    "promosHint": "Customers type the code at checkout. You pay for the discount, and each customer can use a code once.",
+    "addCode": "Add code",
+    "editCode": "Edit code",
+    "noCodes": "No codes yet",
+    "on": "On",
+    "off": "Off",
+    "upTo": "up to {{amount}}",
+    "from": "orders from {{amount}}",
+    "firstOnly": "First order only",
+    "until": "until {{date}}",
+    "used": "Used {{n}} · {{amount}} given",
+    "code": "Code",
+    "kind": "Discount type",
+    "percent": "Percent off",
+    "amount": "Amount off (BHD)",
+    "maxDiscount": "Highest discount (BHD, optional)",
+    "minOrder": "Smallest order (BHD)",
+    "maxUses": "Total uses (optional)",
+    "endsOn": "Last day (optional)",
+    "friends": "Bring a friend",
+    "friendsHint": "Each customer gets a code to share. The friend gets money off a first order; the customer gets wallet credit once that order is delivered.",
+    "friendsOn": "Reward customers who bring a friend",
+    "friendGets": "Friend gets off (BHD)",
+    "customerGets": "Customer gets (BHD)",
+    "promise": "On-time promise",
+    "promiseHint": "When an app order is more than 30 minutes late, the customer gets wallet credit by itself. Collected orders count from the ready time you gave when you received them, deliveries from the end of their time window. Orders you put on hold, or where nobody was home, don’t count.",
+    "promiseOn": "Give credit when we are late",
+    "lateCredit": "Credit for a late order (BHD)"
+  },
+  "fees": {
+    "title": "What you owe Ghassla",
+    "none": "Ghassla charges you no fee on orders.",
+    "terms": {
+      "MARKET": "{{percent}}% of delivered app orders from customers who found you in the marketplace, before VAT and without driver fees. Your own customers are free.",
+      "APP": "{{percent}}% of all delivered app orders, before VAT and without driver fees."
+    },
+    "month": "Month",
+    "orders": "Orders",
+    "sales": "Order value",
+    "fee": "Fee",
+    "paidOn": "Paid {{date}}",
+    "running": "This month",
+    "due": "To pay",
+    "adminTab": "Income",
+    "income": "Fees from laundries",
+    "adminHint": "Set each laundry’s percentage on its own page under Laundries. The month’s total is final when the month ends.",
+    "nobody": "No laundry pays a fee yet",
+    "rate": "Rate",
+    "on": {
+      "MARKET": "marketplace customers",
+      "APP": "all app orders"
+    },
+    "markPaid": "Mark as paid",
+    "undo": "Undo",
+    "total": "Total ({{paid}} paid)",
+    "percent": "Fee on app orders (%)",
+    "percentHint": "0 = no fee. Counts for orders delivered from now on.",
+    "appliesTo": "Fee applies to"
+  },
+  "service": {
+    "title": "Service",
+    "escalated": "Customers asking Ghassla for help",
+    "noEscalated": "Nobody is waiting for you",
+    "customer": "Customer",
+    "laundry": "Laundry",
+    "close": "Close with a note",
+    "note": "What was agreed (the customer sees this)",
+    "onTime": "On time, last 30 days",
+    "lateNow": "Late now",
+    "openIssues": "Open problems",
+    "onTimePercent": "On time",
+    "ratio": "{{percent}}% of {{n}}"
   }
 }

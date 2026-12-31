@@ -30,6 +30,7 @@ export async function seedDemo(prisma: PrismaClient, slug = 'demo') {
     { key: 'MANAGER', name: 'Fatima (Manager)', username: 'manager', pin: '2222', position: 'Shop manager' },
     { key: 'CASHIER', name: 'Ravi (Cashier)', username: 'cashier', pin: '3333', position: 'Counter cashier' },
     { key: 'WORKER', name: 'Anil (Worker)', username: 'worker', pin: '4444', position: 'Washer / presser' },
+    { key: 'DRIVER', name: 'Salem (Driver)', username: 'driver', pin: '5555', position: 'Driver' },
   ];
   const users: Record<string, { id: string; name: string }> = {};
   for (const s of staff) {

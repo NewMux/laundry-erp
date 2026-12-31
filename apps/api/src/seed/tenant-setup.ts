@@ -13,7 +13,7 @@ import { hashPassword } from '../lib/crypto';
 import { tenantDb } from '../lib/tenant-db';
 import { DEFAULT_PACKAGES, DEFAULT_PLANS, PRICE_TEMPLATES, SERVICES, TRIAL_DAYS, type PriceTemplateKey } from './templates';
 
-const ROLE_NAMES: Record<string, string> = { OWNER: 'Owner', MANAGER: 'Manager', CASHIER: 'Cashier', WORKER: 'Worker' };
+const ROLE_NAMES: Record<string, string> = { OWNER: 'Owner', MANAGER: 'Manager', CASHIER: 'Cashier', WORKER: 'Worker', DRIVER: 'Driver' };
 
 export async function ensurePlans(prisma: PrismaClient) {
   for (const p of DEFAULT_PLANS) {

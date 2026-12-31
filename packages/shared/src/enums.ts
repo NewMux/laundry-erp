@@ -33,7 +33,7 @@ export type MoneyInMethod = (typeof MONEY_IN_METHODS)[number];
 export const PAYMENT_KINDS = ['ORDER', 'TOPUP', 'PACKAGE_SALE', 'REFUND', 'WALLET_REFUND', 'PACKAGE_REDEMPTION'] as const;
 export type PaymentKind = (typeof PAYMENT_KINDS)[number];
 
-export const WALLET_TXN_TYPES = ['TOPUP', 'PACKAGE', 'ORDER_PAYMENT', 'ORDER_REFUND', 'REFUND', 'ADJUSTMENT', 'EXPIRY', 'TOPUP_VOID'] as const;
+export const WALLET_TXN_TYPES = ['TOPUP', 'PACKAGE', 'ORDER_PAYMENT', 'ORDER_REFUND', 'REFUND', 'ADJUSTMENT', 'EXPIRY', 'TOPUP_VOID', 'LATE_CREDIT', 'REFERRAL', 'GOODWILL'] as const;
 export type WalletTxnType = (typeof WALLET_TXN_TYPES)[number];
 
 export const CUSTOMER_TYPES = ['INDIVIDUAL', 'COMPANY'] as const;
@@ -69,7 +69,7 @@ export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 export const RECURRING_FREQUENCIES = ['WEEKLY', 'MONTHLY', 'YEARLY'] as const;
 export type RecurringFrequency = (typeof RECURRING_FREQUENCIES)[number];
 
-export const ROLE_KEYS = ['OWNER', 'MANAGER', 'CASHIER', 'WORKER'] as const;
+export const ROLE_KEYS = ['OWNER', 'MANAGER', 'CASHIER', 'WORKER', 'DRIVER'] as const;
 export type RoleKey = (typeof ROLE_KEYS)[number];
 
 export const DEFAULT_EXPENSE_CATEGORIES = [

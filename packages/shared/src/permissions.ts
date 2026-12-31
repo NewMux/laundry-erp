@@ -9,6 +9,8 @@ export const MODULES = [
   'pos',
   'tracking',
   'delivery',
+  /** The driver's own list of pickups and deliveries (the rest of the shop sees it through 'delivery'). */
+  'driving',
   'customers',
   'wallet',
   'catalog',
@@ -95,6 +97,12 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, Permissions> = {
       tracking: ['view', 'edit'],
     },
     caps: { viewPrices: false, viewCustomerPhone: false, cancelPaidOrders: false, overridePrice: false, editSalary: false },
+    maxDiscountPercent: 0,
+  },
+  DRIVER: {
+    modules: { driving: ['view', 'edit'] },
+    // Drivers collect money and call customers.
+    caps: { viewPrices: true, viewCustomerPhone: true, cancelPaidOrders: false, overridePrice: false, editSalary: false },
     maxDiscountPercent: 0,
   },
 };

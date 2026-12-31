@@ -20,6 +20,7 @@ import { AppError, forbidden, notFound } from '../lib/errors';
 import { num } from '../lib/prisma';
 import { nextOrderNo, nextReceiptNo, type Ctx } from '../lib/service-context';
 import { notifyOrder } from './order-notices';
+import { settleOrder } from './growth.service';
 import type { TenantDb, TenantTx } from '../lib/tenant-db';
 import { applyWalletDelta, lockCustomer } from './wallet.service';
 
@@ -459,6 +460,12 @@ export interface CreateOrderOptions {
   onAccount?: boolean;
 }
 
+/** The discount of a code the customer used was the shop's own offer, so it doesn't count against the cashier's limit. */
+function withCodeDiscount(ctx: Ctx, order: Pick<Order, 'promoCode' | 'orderDiscountType' | 'orderDiscountValue'> | null, input: OrderInput): Ctx {
+  const same = !!order?.promoCode && input.orderDiscountType === order.orderDiscountType && toFils(input.orderDiscountValue ?? 0) === toFils(num(order.orderDiscountValue));
+  return same && !input.items.some((l) => l.discountValue) ? { ...ctx, perms: { ...ctx.perms, maxDiscountPercent: 100 } } : ctx;
+}
+
 /**
  * Create an order. Parked orders are saved as DRAFT without a number;
  * otherwise the order is received: it gets its number (= invoice number),
@@ -466,9 +473,9 @@ export interface CreateOrderOptions {
  */
 export async function createOrder(tx: Q, ctx: Ctx, rawInput: OrderInput, opts: CreateOrderOptions = {}) {
   // A parked or app order keeps its pickup / delivery charge unless a new one is given.
-  const existing = opts.draftId ? await tx.order.findFirst({ where: { id: opts.draftId }, select: { driverFee: true } }) : null;
+  const existing = opts.draftId ? await tx.order.findFirst({ where: { id: opts.draftId }, select: { driverFee: true, promoCode: true, orderDiscountType: true, orderDiscountValue: true } }) : null;
   const input: OrderInput = { ...rawInput, serviceCharge: rawInput.serviceCharge ?? (existing ? num(existing.driverFee) : 0) };
-  const priced = await priceOrder(tx, ctx, input);
+  const priced = await priceOrder(tx, withCodeDiscount(ctx, existing, input), input);
   if (input.customerId) {
     const c = await tx.customer.findFirst({ where: { id: input.customerId } });
     if (!c) throw notFound('Customer');
@@ -506,6 +513,7 @@ export async function createOrder(tx: Q, ctx: Ctx, rawInput: OrderInput, opts: C
     onAccount: !!opts.onAccount,
     businessDate,
     receivedAt: now,
+    promisedAt: data.expectedAt,
     balanceDue: data.total,
     paymentState: (toFils(data.total) === 0 ? 'PAID' : 'UNPAID') as 'PAID' | 'UNPAID',
   };
@@ -539,7 +547,7 @@ export async function updateOrder(tx: Q, ctx: Ctx, orderId: string, input: Order
     throw new AppError(409, 'HAS_PAYMENTS', 'The customer cannot be changed after payment');
   }
   input = { ...input, serviceCharge: input.serviceCharge ?? num(order.driverFee) };
-  const priced = await priceOrder(tx, ctx, input);
+  const priced = await priceOrder(tx, withCodeDiscount(ctx, order, input), input);
   if (toFils(priced.totals.total) < toFils(num(order.paidAmount))) {
     throw new AppError(409, 'BELOW_PAID', 'The new total is less than what was already paid. Cancel and refund instead.');
   }
@@ -677,7 +685,9 @@ async function syncOrderStatus(tx: Q, ctx: Ctx, orderId: string) {
     data.deliveredById = ctx.userId;
     data.deliveredByName = ctx.userName;
   }
-  return tx.order.update({ where: { id: orderId }, data });
+  const updated = await tx.order.update({ where: { id: orderId }, data });
+  await settleOrder(tx, ctx, order, updated);
+  return updated;
 }
 
 function assertWorkable(order: Order) {
@@ -826,6 +836,7 @@ async function inputFromDraft(tx: Q, order: Order): Promise<OrderInput> {
     express: order.express,
     notes: order.notes,
     serviceCharge: num(order.driverFee),
+    ...(order.promoCode ? { orderDiscountType: order.orderDiscountType, orderDiscountValue: num(order.orderDiscountValue) } : {}),
     items: items.map((it) => ({
       itemTypeId: it.itemTypeId!,
       serviceTypeId: it.serviceTypeId!,
@@ -864,7 +875,7 @@ export async function receiveAppOrder(tx: Q, ctx: Ctx, orderId: string) {
     if (!usable) for (const l of input.items) if (l.customerPackageId === pkgId) l.customerPackageId = null;
   }
 
-  const priced = await priceOrder(tx, ctx, input);
+  const priced = await priceOrder(tx, withCodeDiscount(ctx, order, input), input);
   const payments: PaymentInput[] = [];
   if (order.appPaymentMethod === 'WALLET' && order.customerId && priced.totals.total > 0) {
     const c = await lockCustomer(tx, ctx, order.customerId);
@@ -873,7 +884,7 @@ export async function receiveAppOrder(tx: Q, ctx: Ctx, orderId: string) {
     }
   }
   await createOrder(tx, ctx, input, { draftId: order.id, payments });
-  const received = await tx.order.update({ where: { id: orderId }, data: { handoverStatus: null } });
+  const received = await tx.order.update({ where: { id: orderId }, data: { handoverStatus: null, driverId: null, driverName: null, driverTries: 0 } });
   await tx.orderEvent.create({
     data: {
       tenantId: ctx.tenantId,
@@ -889,15 +900,19 @@ export async function receiveAppOrder(tx: Q, ctx: Ctx, orderId: string) {
   return { order: received, charged: payments.length > 0 };
 }
 
-type HandoverMove = 'PICKUP_EN_ROUTE' | 'AWAITING_PICKUP' | 'OUT_FOR_DELIVERY' | 'READY';
+type HandoverMove = 'PICKUP_EN_ROUTE' | 'AWAITING_PICKUP' | 'PICKED_UP' | 'OUT_FOR_DELIVERY' | 'READY';
 
 const HANDOVER_MOVES: Record<HandoverMove, { from: (o: Order) => boolean; message: string }> = {
   PICKUP_EN_ROUTE: {
     from: (o) => o.status === 'DRAFT' && o.source === 'APP' && o.inbound === 'PICKUP' && o.handoverStatus === 'AWAITING_PICKUP',
     message: 'Driver on the way to collect',
   },
+  PICKED_UP: {
+    from: (o) => o.status === 'DRAFT' && o.source === 'APP' && o.inbound === 'PICKUP' && (o.handoverStatus === 'AWAITING_PICKUP' || o.handoverStatus === 'PICKUP_EN_ROUTE'),
+    message: 'Collected by the driver',
+  },
   AWAITING_PICKUP: {
-    from: (o) => o.status === 'DRAFT' && o.source === 'APP' && o.handoverStatus === 'PICKUP_EN_ROUTE',
+    from: (o) => o.status === 'DRAFT' && o.source === 'APP' && (o.handoverStatus === 'PICKUP_EN_ROUTE' || o.handoverStatus === 'PICKED_UP'),
     message: 'Pickup put back to waiting',
   },
   OUT_FOR_DELIVERY: {
@@ -921,6 +936,7 @@ export async function setHandoverStatus(tx: Q, ctx: Ctx, orderId: string, to: Ha
     data: { tenantId: ctx.tenantId, orderId, type: 'HANDOVER', fromStatus: order.handoverStatus, toStatus: to, note: move.message, userId: ctx.userId, userName: ctx.userName },
   });
   if (to === 'PICKUP_EN_ROUTE') notifyOrder(ctx, orderId, 'pickup_en_route');
+  if (to === 'PICKED_UP') notifyOrder(ctx, orderId, 'picked_up');
   if (to === 'OUT_FOR_DELIVERY') notifyOrder(ctx, orderId, 'out_for_delivery');
   return updated;
 }

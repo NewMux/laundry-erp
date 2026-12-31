@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useState, useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { Loader2, X } from 'lucide-react';
 import clsx from 'clsx';
@@ -102,14 +102,21 @@ export function Select({ className, children, ...rest }: SelectHTMLAttributes<HT
 /** Money input in BHD with 3 decimals. */
 export function MoneyInput({ value, onChange, className, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: string | number; onChange: (v: string) => void }) {
   const { t } = useTranslation();
+  // Callers that keep a number would turn "0." back into "0" mid-typing, so show what was typed while it means the same.
+  const [typed, setTyped] = useState('');
+  const same = typed !== '' && Number(typed) === Number(value);
   return (
     <div className="relative">
       <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-slate-400">{t('common.bhd')}</span>
       <input
         inputMode="decimal"
         className={clsx('input pl-12 tabular-nums', className)}
-        value={value}
-        onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ''))}
+        value={same ? typed : value}
+        onChange={(e) => {
+          const text = e.target.value.replace(/[^\d.]/g, '');
+          setTyped(text);
+          onChange(text);
+        }}
         {...rest}
       />
     </div>

@@ -8,13 +8,16 @@ export interface HandoverInfo {
   appRef?: string | null;
   inbound?: 'DROPOFF' | 'PICKUP';
   outbound?: 'COLLECT' | 'DELIVERY';
-  handoverStatus?: 'AWAITING_DROPOFF' | 'AWAITING_PICKUP' | 'PICKUP_EN_ROUTE' | 'OUT_FOR_DELIVERY' | null;
+  handoverStatus?: 'AWAITING_DROPOFF' | 'AWAITING_PICKUP' | 'PICKUP_EN_ROUTE' | 'PICKED_UP' | 'OUT_FOR_DELIVERY' | null;
   pickupSlot?: Slot | null;
   deliverySlot?: Slot | null;
   address?: Address | null;
   /** "I'm outside": the car number the customer gave from the app, and when. */
   curbsidePlate?: string | null;
   curbsideAt?: string | null;
+  driverName?: string | null;
+  handedTo?: string | null;
+  handedVerified?: boolean;
 }
 interface Slot {
   date: string;
@@ -56,7 +59,7 @@ export function mapLink(a: Address): string {
 /** "App · Pickup booked" style badge for lists. */
 export function HandoverBadge({ o }: { o: HandoverInfo }) {
   const { t } = useTranslation();
-  if (o.handoverStatus) return <Badge color={o.handoverStatus === 'PICKUP_EN_ROUTE' || o.handoverStatus === 'OUT_FOR_DELIVERY' ? 'blue' : 'purple'}>{t(`handover.status.${o.handoverStatus}`)}</Badge>;
+  if (o.handoverStatus) return <Badge color={o.handoverStatus === 'PICKUP_EN_ROUTE' || o.handoverStatus === 'PICKED_UP' || o.handoverStatus === 'OUT_FOR_DELIVERY' ? 'blue' : 'purple'}>{t(`handover.status.${o.handoverStatus}`)}</Badge>;
   if (o.source === 'APP') return <Badge color="purple">{t('handover.app')}</Badge>;
   return null;
 }
@@ -77,6 +80,11 @@ export function HandoverDetails({ o, compact }: { o: HandoverInfo; compact?: boo
     <div className="space-y-2 text-sm">
       {leg(o.inbound === 'PICKUP', o.inbound === 'PICKUP' ? t('handover.pickup') : t('handover.dropoff'), o.pickupSlot)}
       {leg(o.outbound === 'DELIVERY', o.outbound === 'DELIVERY' ? t('handover.delivery') : t('handover.collect'), o.deliverySlot)}
+      {(o.driverName || o.handedTo || o.handedVerified) && (
+        <div className="text-slate-600">
+          {[o.driverName && `${t('drivers.driver')}: ${o.driverName}`, o.handedVerified && t('drivers.codeGiven'), o.handedTo && `${t('drivers.takenBy')}: ${o.handedTo}`].filter(Boolean).join(' · ')}
+        </div>
+      )}
       {usesDriver(o) && o.address && (
         <div className="flex items-start gap-2">
           <MapPin className="mt-0.5 size-4 shrink-0 text-rose-500" />

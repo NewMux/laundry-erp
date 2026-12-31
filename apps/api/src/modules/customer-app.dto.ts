@@ -1,6 +1,8 @@
-import type { CustomerAddress, CustomerPackage, Order, OrderEvent, OrderItem, Payment, Prisma, Tenant, WalletTransaction } from '@prisma/client';
+import type { CustomerAddress, CustomerPackage, Order, OrderEvent, OrderIssue, OrderItem, Payment, Prisma, Tenant, WalletTransaction } from '@prisma/client';
 import {
   DEFAULT_WORKING_HOURS,
+  ESCALATE_AFTER_MS,
+  ISSUE_DAYS,
   WEEKDAYS,
   parseSettings,
   toFils,
@@ -10,6 +12,7 @@ import {
   type WorkingHours,
 } from '@laundry/shared';
 import { num } from '../lib/prisma';
+import { deliveryCode } from './growth.service';
 import type { TenantDb, TenantTx } from '../lib/tenant-db';
 
 /**
@@ -147,6 +150,9 @@ export async function laundryDto(db: TenantDb | TenantTx, t: Tenant) {
       surchargeFixed: percent ? 0 : toFils(settings.expressSurchargeValue),
       promiseHours: Math.max(1, ...offered.map((s) => s.expressTurnaroundHours)),
     },
+    // What the laundry promises: credit when it is late, and something for bringing a friend.
+    ...(a.lateCredit > 0 ? { lateCredit: toFils(a.lateCredit) } : {}),
+    ...(a.referral.enabled ? { referral: { friend: toFils(a.referral.friend), reward: toFils(a.referral.reward), minOrder: toFils(a.referral.minOrder) } } : {}),
     services: offered.map((s) => s.id),
     serviceNames: Object.fromEntries(offered.map((s) => [s.id, text(s.name, s.nameAr)])),
     garments,
@@ -220,6 +226,9 @@ const TXN_TITLE: Record<string, Text> = {
   ADJUSTMENT: { en: 'Adjustment', ar: 'تعديل' },
   EXPIRY: { en: 'Bonus expired', ar: 'انتهاء الرصيد الإضافي' },
   TOPUP_VOID: { en: 'Top-up cancelled', ar: 'إلغاء شحن الرصيد' },
+  LATE_CREDIT: { en: 'Late order credit', ar: 'رصيد تعويض عن تأخير' },
+  REFERRAL: { en: 'Friend’s first order', ar: 'أول طلب لصديقك' },
+  GOODWILL: { en: 'Credit from the laundry', ar: 'رصيد من المغسلة' },
 };
 const METHOD_OUT: Record<string, string> = {
   CASH: 'cash_counter',
@@ -247,7 +256,7 @@ export function transactionDto(t: WalletTransaction, payment: Pick<Payment, 'met
 
 // ───────────────────────────── Orders ─────────────────────────────
 
-type OrderFull = Order & { items: OrderItem[]; events: Pick<OrderEvent, 'toStatus' | 'createdAt'>[] };
+type OrderFull = Order & { items: OrderItem[]; issues: OrderIssue[]; events: Pick<OrderEvent, 'toStatus' | 'createdAt'>[] };
 /** Item illustration and Arabic name by item type id (order lines keep only the name as sold). */
 export type ItemLook = Map<string, { imageKey: string | null; imageFileId: string | null; nameAr: string | null }>;
 
@@ -269,6 +278,8 @@ const HANDOVER_OUT: Record<string, string> = {
   AWAITING_DROPOFF: 'awaiting_dropoff',
   AWAITING_PICKUP: 'awaiting_pickup',
   PICKUP_EN_ROUTE: 'pickup_en_route',
+  // `collected` on the order tells newer apps the driver already has the clothes.
+  PICKED_UP: 'pickup_en_route',
 };
 
 /** The app's status: the handover step while it applies, otherwise the workshop status. */
@@ -291,7 +302,29 @@ const slotJson = (v: unknown) => {
   return s ? { date: s.date, slotId: s.slotId, label: s.label } : undefined;
 };
 
-export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind' | 'amount'>[], looks: ItemLook) {
+export function issueDto(i: OrderIssue) {
+  return {
+    id: i.id,
+    kind: i.kind,
+    text: i.text,
+    at: i.createdAt.toISOString(),
+    ...(i.reply ? { reply: i.reply, repliedAt: i.repliedAt!.toISOString() } : {}),
+    ...(num(i.credit) > 0 ? { credit: fils(i.credit) } : {}),
+    resolved: !!i.resolvedAt,
+    escalated: !!i.escalatedAt,
+    canEscalate: canEscalate(i),
+  };
+}
+
+/** Ghassla steps in once the laundry has had a day, or has closed a problem that isn't settled for the customer. */
+export const canEscalate = (i: Pick<OrderIssue, 'escalatedAt' | 'resolvedAt' | 'createdAt'>, now = Date.now()) =>
+  !i.escalatedAt && (!!i.resolvedAt || now - i.createdAt.getTime() > ESCALATE_AFTER_MS);
+
+/** Problems can be reported from the moment an order is placed until two weeks after it is handed back. */
+export const canReport = (o: Pick<Order, 'status' | 'deliveredAt'>, open: boolean, now = Date.now()) =>
+  !open && o.status !== 'CANCELLED' && (!o.deliveredAt || now - o.deliveredAt.getTime() < ISSUE_DAYS * 86400_000);
+
+export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind' | 'amount'>[], looks: ItemLook, secret: string) {
   const firstAt = (to: string) => o.events.filter((e) => e.toStatus === to).sort((a, b) => +a.createdAt - +b.createdAt)[0]?.createdAt.toISOString();
   const timeline: Record<string, string> = {};
   if (o.source === 'APP') timeline[o.inbound === 'PICKUP' ? 'awaiting_pickup' : 'awaiting_dropoff'] = o.createdAt.toISOString();
@@ -357,6 +390,16 @@ export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind'
     },
     // What the shop scans: the receipt barcode once numbered, the app reference before that.
     pickupToken: o.orderNo !== null ? `O${o.orderNo}` : (o.appRef ?? ''),
+    ...(o.promoCode ? { promoCode: o.promoCode } : {}),
+    // Who is coming, and the code to read out when a delivery arrives.
+    ...(o.driverName && (o.handoverStatus === 'PICKUP_EN_ROUTE' || o.handoverStatus === 'OUT_FOR_DELIVERY') ? { driver: o.driverName.trim().split(/\s+/)[0] } : {}),
+    ...(o.handoverStatus === 'PICKED_UP' ? { collected: true } : {}),
+    ...(o.source === 'APP' && o.outbound === 'DELIVERY' && o.status === 'READY' ? { deliveryCode: deliveryCode(secret, o.id) } : {}),
+    ...(o.handedTo ? { handedTo: o.handedTo } : {}),
+    ...(num(o.lateCredit) > 0 ? { lateCredit: fils(o.lateCredit) } : {}),
+    ...(o.repeatOrderId ? { repeat: true } : {}),
+    issues: o.issues.map(issueDto),
+    canReport: canReport(o, o.issues.some((i) => !i.resolvedAt)),
     // Only while the customer is still waiting with the order ready; staff stop seeing it at the same point.
     ...(waitingOutside(o) && o.curbsidePlate ? { arrival: { plate: o.curbsidePlate, at: o.curbsideAt!.toISOString() } } : {}),
   };
@@ -365,5 +408,6 @@ export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind'
 export const ORDER_INCLUDE = {
   items: { orderBy: { lineNo: 'asc' } },
   events: { where: { toStatus: { in: ['PICKUP_EN_ROUTE', 'IN_PROCESS', 'IRONING', 'OUT_FOR_DELIVERY'] } }, select: { toStatus: true, createdAt: true } },
+  issues: { orderBy: { createdAt: 'desc' } },
   payments: { select: { method: true, kind: true, amount: true } },
 } satisfies Prisma.OrderInclude;

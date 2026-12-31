@@ -66,10 +66,10 @@ export default function CustomerAppSettings() {
               </Field>
             </div>
             <Field label={t('customerApp.roundTrip')} hint={t('customerApp.roundTripHint')}>
-              <Input inputMode="decimal" placeholder="—" value={a.roundTripFee ?? ''} disabled={!(a.pickup.enabled && a.delivery.enabled)} onChange={(e) => set({ roundTripFee: optMoney(e.target.value) })} />
+              <MoneyInput placeholder="—" value={a.roundTripFee ?? ''} disabled={!(a.pickup.enabled && a.delivery.enabled)} onChange={(v) => set({ roundTripFee: optMoney(v) })} />
             </Field>
             <Field label={t('customerApp.freeAbove')} hint={t('customerApp.freeAboveHint')}>
-              <Input inputMode="decimal" placeholder="—" value={a.freeAbove ?? ''} disabled={!drivers} onChange={(e) => set({ freeAbove: optMoney(e.target.value) })} />
+              <MoneyInput placeholder="—" value={a.freeAbove ?? ''} disabled={!drivers} onChange={(v) => set({ freeAbove: optMoney(v) })} />
             </Field>
           </div>
           {!a.counter && !(a.pickup.enabled && a.delivery.enabled) && <p className="text-sm text-red-600">{t('customerApp.needBoth')}</p>}

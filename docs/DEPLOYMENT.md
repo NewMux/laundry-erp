@@ -92,7 +92,7 @@ All of this is configured in [`vercel.json`](../vercel.json) using Vercel **serv
 | Docker does | Not possible on Vercel because | On Vercel instead |
 |---|---|---|
 | Chromium from Playwright + `fonts-noto-core` from apt | No system packages in a function | `@sparticuz/chromium` (unpacked to `/tmp` on the first PDF of an instance, ~2–3 s); Noto Sans / Arabic / Devanagari embedded as web fonts. Docker still uses `CHROMIUM_PATH` / its bundled Chromium. |
-| `setInterval` runs the jobs hourly | No long-running process | Three cron endpoints: `/api/cron/recurring-expenses`, `/api/cron/package-expiry`, `/api/cron/session-cleanup` |
+| `setInterval` runs the jobs hourly | No long-running process | Five cron endpoints under `/api/cron/`: `recurring-expenses`, `package-expiry`, `session-cleanup`, `morning-alerts`, `repeat-orders` |
 | `prisma migrate deploy` on every container start | Would run on every cold start, over the pooler | `apps/api/scripts/vercel-build.ts` in the `api` build, over `DIRECT_URL`, once per deployment |
 | Plans + super admin created on start; `SEED_DEMO` on start | Same | Same build script |
 | Uploads in the `uploads` volume | Function disk is per instance and wiped | Supabase Storage (`STORAGE_DRIVER=supabase`, the default when `SUPABASE_URL` is set). Without it, uploads answer `503 STORAGE_NOT_CONFIGURED` instead of being silently lost. |
@@ -103,7 +103,7 @@ All of this is configured in [`vercel.json`](../vercel.json) using Vercel **serv
 ### Limits to know (read before going live)
 
 - **Hobby plan is for non-commercial use.** A paid SaaS for laundries needs Vercel **Pro**.
-- **Cron on Hobby runs at most once a day** (and only within the scheduled hour). `vercel.json` schedules the three jobs daily around 00:05–00:25 Bahrain time (21:05–21:25 UTC). Effect: a recurring expense or a package expiry can show up to a day late, instead of up to an hour late in Docker. On Pro, change the schedules to hourly (e.g. `5 * * * *`).
+- **Cron on Hobby runs at most once a day** (and only within the scheduled hour). `vercel.json` schedules three jobs daily around 00:05–00:25 Bahrain time (21:05–21:25 UTC), and the two that reach people’s phones in the morning: `morning-alerts` at 07:40 and `repeat-orders` at 08:10 (it books the next day’s pickups). Effect: a recurring expense or a package expiry can show up to a day late, instead of up to an hour late in Docker. On Pro, the first three can run hourly (e.g. `5 * * * *`); keep the morning two daily.
 - **Rate limits** (staff login and PIN, public signup, shop-code lookup, order placement, sign-in codes) are counted in Postgres (table `RateLimitBucket`), not in memory, so they hold across all serverless instances. Each limited request costs one small database write; the daily `session-cleanup` job removes spent counters. If the counter store ever fails, requests are let through and the failure is logged (staff login also has its own account lockout).
 - **Security headers for the staff app.** In Docker the API serves the app with helmet; on Vercel the `web` service sends the same Content-Security-Policy and `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy` from `vercel.json` (the camera is allowed for the barcode scanner; microphone, location and payments are not). The policy lives in [`apps/api/src/lib/csp.ts`](../apps/api/src/lib/csp.ts); if you change it, copy it into `vercel.json` too, because `test/security-headers.test.ts` fails when they differ. Scripts, styles and images must come from the app itself: to add a third-party script or font, allow its host in the policy deliberately. HSTS is added by Vercel for HTTPS deployments.
 - **Request and response bodies are capped at 4.5 MB** on Vercel Functions. The web app scales photos above 3.5 MB down in the browser before uploading, so camera photos fit. PDFs over 4.5 MB (staff documents, expense receipts) cannot be uploaded, and a single report/export/PDF response over 4.5 MB fails. A large shop's *Export all data* workbook is the most likely to hit this.
@@ -242,6 +242,20 @@ Owners can also ask for an account in the app. While `PUBLIC_SIGNUP` is off, the
 A laundry shows in the app's search and on its web page (`/l/<code>`) only when the customer app is on, the owner has filled in **Settings → Marketplace** (or *My shop* in the app) and turned it on, and Ghassla has approved the text in the platform admin. Later text changes wait for approval while the approved text keeps showing.
 
 The platform admin's Marketplace section also lists reported reviews (hide or keep) and owners who asked to close their account. A close request takes the page down at once; it deletes nothing. Agree the handover of the records with the owner (Settings → export), then suspend the shop.
+
+### Drivers
+
+A shop's owner adds a user with the **Driver** role (Settings → Users). Drivers sign in to the app (or the web) and see only their own stops and the ones nobody has taken: no prices list, customers, reports or settings. A manager can hand a stop to a driver under **Drivers**. At the door the driver enters the 4-digit code from the customer's app, or the name of whoever took the order, and records the money collected.
+
+### On-time promise and reported problems
+
+A laundry sets its late credit under **Settings → Offers & rewards**; 0 means no promise. The credit is the laundry's own money and goes to the customer's wallet as bonus. Orders put on hold and visits where nobody was home don't count as late.
+
+Customers report problems from an order. The laundry answers under **Problems**. After a day, or when the laundry closes it and the customer disagrees, the customer can bring Ghassla in: it appears in the platform admin under **Service** with both phone numbers, and only Ghassla can close it.
+
+### Fees
+
+Set each laundry's percentage in the platform admin on the laundry's own page: on customers who found it in the marketplace, or on every app order. The default is 0. The fee is fixed when an order is delivered, on its value before VAT and without driver charges, so a new percentage only affects later deliveries. **Income** lists what each laundry owes per month; mark a month paid once it is over and the money is in. Nothing is collected automatically. The laundry sees the same months under **Settings → Ghassla fees**.
 
 To let laundries sign themselves up for a trial instead, set `PUBLIC_SIGNUP=true` (and turn on the bot check below).
 

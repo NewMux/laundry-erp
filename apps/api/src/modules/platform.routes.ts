@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
+import { bhDate, isLate, promiseOf, round3 } from '@laundry/shared';
 import { requireSuperAdmin, scopedDb } from '../lib/context';
 import { AppError, notFound } from '../lib/errors';
 import { RESET_TTL_ADMIN_MIN, createResetToken, resetUrl } from '../lib/password-reset';
@@ -8,6 +9,9 @@ import { createSession } from '../lib/session';
 import { subscriptionInfo } from '../lib/subscription';
 import { parse, zOptStr } from '../lib/validate';
 import { createTenant } from '../seed/tenant-setup';
+import { num } from '../lib/prisma';
+import { feeTerms, feesByMonth } from './growth.service';
+import { sendOrderNotices } from './order-notices';
 import { listingState } from './marketplace.service';
 import { signupSchema } from './onboarding.routes';
 
@@ -153,6 +157,9 @@ export default async function platformRoutes(app: FastifyInstance) {
     subscriptionPaymentStatus: z.enum(['PAID', 'UNPAID', 'OVERDUE']).optional(),
     maxUsersOverride: z.number().int().min(1).max(500).nullable().optional(),
     adminNotes: zOptStr(2000),
+    /** Ghassla's fee on app orders delivered from now on. */
+    commissionPercent: z.number().min(0).max(50).optional(),
+    commissionOn: z.enum(['MARKET', 'APP']).optional(),
   });
 
   app.patch('/tenants/:id', async (req) => {
@@ -170,7 +177,7 @@ export default async function platformRoutes(app: FastifyInstance) {
         action: 'platform.tenant_updated',
         entity: 'tenant',
         entityId: id,
-        oldValue: { status: before.status, planId: before.planId, currentPeriodEnd: before.currentPeriodEnd, trialEndsAt: before.trialEndsAt },
+        oldValue: { status: before.status, planId: before.planId, currentPeriodEnd: before.currentPeriodEnd, trialEndsAt: before.trialEndsAt, commissionPercent: num(before.commissionPercent), commissionOn: before.commissionOn },
         newValue: JSON.parse(JSON.stringify(body)),
         ip: req.ip,
       },
@@ -305,6 +312,104 @@ export default async function platformRoutes(app: FastifyInstance) {
   app.post('/signup-requests/:id/done', async (req) => {
     const { id } = parse(z.object({ id: z.string().min(1).max(64) }), req.params);
     await prisma.signupRequest.update({ where: { id }, data: { handledAt: new Date() } });
+    return { ok: true };
+  });
+
+  // ───── Service: who is on time, and problems customers brought to Ghassla ─────
+
+  app.get('/service', async () => {
+    const since = new Date(Date.now() - 30 * 86400_000);
+    const [judged, open, escalated, active] = await Promise.all([
+      prisma.order.groupBy({ by: ['tenantId', 'late'], where: { late: { not: null }, createdAt: { gte: since } }, _count: true }),
+      prisma.orderIssue.groupBy({ by: ['tenantId'], where: { resolvedAt: null }, _count: true }),
+      prisma.orderIssue.findMany({
+        where: { escalatedAt: { not: null }, resolvedAt: null },
+        include: { tenant: { select: { name: true, phone: true } }, order: { select: { orderNo: true, appRef: true } }, customer: { select: { name: true, mobile: true } } },
+        orderBy: { escalatedAt: 'asc' },
+        take: 200,
+      }),
+      prisma.order.findMany({
+        where: { source: 'APP', status: { in: ['RECEIVED', 'IN_PROCESS', 'IRONING', 'READY'] } },
+        select: { tenantId: true, status: true, outbound: true, promisedAt: true, deliverySlot: true },
+      }),
+    ]);
+    const now = new Date();
+    const lateNow = new Map<string, number>();
+    for (const o of active) {
+      if ((o.status !== 'READY' || o.outbound === 'DELIVERY') && isLate(promiseOf(o), now)) lateNow.set(o.tenantId, (lateNow.get(o.tenantId) ?? 0) + 1);
+    }
+    const ids = [...new Set([...judged, ...open, ...active].map((r) => r.tenantId))];
+    const names = new Map((await prisma.tenant.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((t) => [t.id, t.name]));
+    const count = (id: string, late: boolean) => judged.find((j) => j.tenantId === id && j.late === late)?._count ?? 0;
+    return {
+      laundries: ids
+        .map((id) => ({ tenantId: id, name: names.get(id) ?? '', orders: count(id, true) + count(id, false), late: count(id, true), lateNow: lateNow.get(id) ?? 0, openIssues: open.find((o) => o.tenantId === id)?._count ?? 0 }))
+        .sort((a, b) => b.lateNow + b.openIssues - (a.lateNow + a.openIssues) || a.name.localeCompare(b.name)),
+      escalated: escalated.map((i) => ({
+        id: i.id,
+        shop: i.tenant.name,
+        shopPhone: i.tenant.phone,
+        // The customer asked Ghassla to step in, so Ghassla may call them.
+        customer: i.customer.name,
+        customerPhone: i.customer.mobile,
+        no: i.order.orderNo !== null ? String(i.order.orderNo) : (i.order.appRef ?? ''),
+        kind: i.kind,
+        text: i.text,
+        reply: i.reply,
+        createdAt: i.createdAt,
+        escalatedAt: i.escalatedAt,
+      })),
+    };
+  });
+
+  app.post('/issues/:id/close', async (req) => {
+    const { id } = parse(z.object({ id: z.string().min(1).max(64) }), req.params);
+    const { note } = parse(z.object({ note: z.string().trim().min(2).max(500) }), req.body);
+    const issue = await prisma.orderIssue.findFirst({ where: { id, escalatedAt: { not: null }, resolvedAt: null } });
+    if (!issue) throw notFound('Problem');
+    const now = new Date();
+    await prisma.orderIssue.update({ where: { id }, data: { resolvedAt: now, reply: note, repliedAt: now, repliedBy: 'Ghassla' } });
+    await sendOrderNotices(app, [{ tenantId: issue.tenantId, orderId: issue.orderId, kind: 'issue_reply' }]);
+    return { ok: true };
+  });
+
+  // ───── Ghassla's fees ─────
+
+  const monthParam = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+
+  /** What each laundry owes for a month: the fee and how many orders it is for, not the laundry's sales. */
+  app.get('/fees', async (req) => {
+    const { month } = parse(z.object({ month: monthParam }), req.query);
+    const [rows, paid, terms] = await Promise.all([
+      feesByMonth(prisma, null, month),
+      prisma.feePayment.findMany({ where: { month } }),
+      prisma.tenant.findMany({ select: { id: true, name: true, commissionPercent: true, commissionOn: true }, orderBy: { name: 'asc' } }),
+    ]);
+    const list = terms
+      .map((t) => {
+        const r = rows.find((x) => x.tenantId === t.id);
+        const p = paid.find((x) => x.tenantId === t.id);
+        return { tenantId: t.id, name: t.name, terms: feeTerms(t), orders: r?.orders ?? 0, fee: r?.fee ?? 0, paidAt: p?.createdAt ?? null, paidAmount: p ? num(p.amount) : null };
+      })
+      .filter((t) => t.fee > 0 || t.terms.percent > 0 || t.paidAt);
+    return { month, ended: month < bhDate().slice(0, 7), laundries: list, total: round3(list.reduce((s, t) => s + t.fee, 0)), paid: round3(list.reduce((s, t) => s + (t.paidAt ? t.fee : 0), 0)) };
+  });
+
+  app.put('/fees/:tenantId/:month', async (req) => {
+    const { tenantId, month } = parse(tenantParam.extend({ month: monthParam }), req.params);
+    const { paid } = parse(z.object({ paid: z.boolean() }), req.body);
+    if (month >= bhDate().slice(0, 7)) throw new AppError(409, 'MONTH_OPEN', 'This month is not over yet');
+    if (!paid) {
+      await prisma.feePayment.deleteMany({ where: { tenantId, month } });
+    } else {
+      const amount = (await feesByMonth(prisma, tenantId, month))[0]?.fee ?? 0;
+      if (amount <= 0) throw notFound('Fee');
+      const data = { amount, byName: req.auth!.user.name };
+      await prisma.feePayment.upsert({ where: { tenantId_month: { tenantId, month } }, create: { tenantId, month, ...data }, update: data });
+    }
+    await scopedDb(prisma, tenantId).auditLog.create({
+      data: { tenantId, userId: req.auth!.user.id, userName: `${req.auth!.user.name} (Ghassla)`, action: paid ? 'platform.fee_paid' : 'platform.fee_unpaid', entity: 'tenant', entityId: tenantId, note: month, ip: req.ip },
+    });
     return { ok: true };
   });
 

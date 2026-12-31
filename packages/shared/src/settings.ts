@@ -93,6 +93,17 @@ export const customerAppSettingsSchema = z
     payWallet: z.boolean().default(true),
     payCard: z.boolean().default(true),
     payCash: z.boolean().default(true),
+    /** On-time promise: bonus wallet credit when an app order is late. 0 = no promise. */
+    lateCredit: z.number().min(0).max(100).default(0),
+    /** Bring a friend: what the friend gets off a first order, and what the customer gets once it is delivered. */
+    referral: z
+      .object({
+        enabled: z.boolean().default(false),
+        friend: z.number().min(0).max(100).default(1),
+        reward: z.number().min(0).max(100).default(1),
+        minOrder: z.number().min(0).max(1000).default(3),
+      })
+      .prefault({}),
   })
   .refine((a) => a.counter || (a.pickup.enabled && a.delivery.enabled), {
     message: 'Without counter service, both pickup and delivery must be on',

@@ -38,6 +38,8 @@ import cronRoutes from './modules/cron.routes';
 import businessAppRoutes from './modules/business-app.routes';
 import customerAppRoutes from './modules/customer-app.routes';
 import marketplaceRoutes from './modules/marketplace.routes';
+import deliveriesRoutes from './modules/deliveries.routes';
+import growthRoutes from './modules/growth.routes';
 import publicPageRoutes from './modules/public-page.routes';
 import { sendOrderNotices } from './modules/order-notices';
 
@@ -200,6 +202,8 @@ export async function buildApp(prisma: PrismaClient, config: AppConfig): Promise
   await app.register(auditRoutes, { prefix: '/api/audit' });
   await app.register(cronRoutes, { prefix: '/api/cron' });
   await app.register(marketplaceRoutes, { prefix: '/api/marketplace' });
+  await app.register(deliveriesRoutes, { prefix: '/api/deliveries' });
+  await app.register(growthRoutes, { prefix: '/api/growth' });
   await app.register(customerAppRoutes, { prefix: '/api/v1' });
   await app.register(businessAppRoutes, { prefix: '/api/v1/business' });
   await app.register(publicPageRoutes, { prefix: '/l' });

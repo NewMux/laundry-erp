@@ -431,7 +431,7 @@ export default async function ordersRoutes(app: FastifyInstance) {
   /** Driver steps: on the way to collect, out for delivery (or back). */
   app.post('/:id/handover', { preHandler: anyPerm(['tracking', 'edit'], ['delivery', 'create']) }, async (req) => {
     const { id } = parse(z.object({ id: z.string() }), req.params);
-    const body = parse(z.object({ to: z.enum(['PICKUP_EN_ROUTE', 'AWAITING_PICKUP', 'OUT_FOR_DELIVERY', 'READY']) }), req.body);
+    const body = parse(z.object({ to: z.enum(['PICKUP_EN_ROUTE', 'AWAITING_PICKUP', 'PICKED_UP', 'OUT_FOR_DELIVERY', 'READY']) }), req.body);
     const ctx = ctxOf(req);
     const db = app.tdb(req);
     await db.$transaction((tx) => setHandoverStatus(tx, ctx, id, body.to));
