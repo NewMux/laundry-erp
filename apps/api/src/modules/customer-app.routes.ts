@@ -1,13 +1,17 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FileObject } from '@prisma/client';
 import { z } from 'zod';
-import { normalizeMobile, isValidMobile } from '@laundry/shared';
+import { COUNTRY_CODES, ISSUE_KINDS, REPEAT_DAYS, currencyInfo, normalizeMobile, isValidMobile } from '@laundry/shared';
 import { createAppSession, issueOtp, requireAppUser, verifyOtp } from '../lib/app-auth';
 import { scopedDb } from '../lib/context';
 import { AppError } from '../lib/errors';
 import { readFile } from '../lib/files';
 import { isExpoPushToken } from '../lib/push';
 import { parse } from '../lib/validate';
-import { ORDER_INCLUDE, addressDto, creditPackageDto, fils, itemLooks, laundryDto, orderDto, packageDto, transactionDto } from './customer-app.dto';
+import { referralCodeOf } from './growth.service';
+import { createRepeat, listRepeats } from './repeat.service';
+import { notifyStaff } from './staff-notices';
+import { ORDER_INCLUDE, addressDto, canEscalate, canReport, creditPackageDto, itemLooks, laundryDto, minorUnits, orderDto, packageDto, transactionDto } from './customer-app.dto';
 import {
   announceArrival,
   assertWritable,
@@ -23,6 +27,7 @@ import {
   tenantByCode,
   type Member,
 } from './customer-app.service';
+import { marketPage, myReview, publicListing, reportReview, saveReview, searchMarket } from './marketplace.service';
 
 /** Phones per customer that get notifications. */
 const MAX_PUSH_TOKENS = 10;
@@ -45,20 +50,25 @@ export default async function customerAppRoutes(app: FastifyInstance) {
     return phone;
   };
 
+  /** Whether they found the shop in the marketplace or had its code (Ghassla's fee depends on it). */
+  const joinedFrom = z.enum(['market', 'code']).default('code');
+
   async function membership(m: Member) {
     const [customer, packages, addresses] = await Promise.all([
       m.db.customer.findFirstOrThrow({ where: { id: m.customer.id } }),
       m.db.customerPackage.findMany({ where: { customerId: m.customer.id }, orderBy: { createdAt: 'desc' } }),
       m.db.customerAddress.findMany({ where: { customerId: m.customer.id }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] }),
     ]);
+    const currency = m.settings.currency;
+    const minor = minorUnits(currency);
     return {
       laundryId: m.tenant.id,
       customerId: customer.id,
-      walletBalance: fils(customer.walletPaid) + fils(customer.walletBonus),
-      walletBonus: fils(customer.walletBonus),
-      packages: packages.filter((p) => p.kind === 'ITEMS').map(packageDto),
+      walletBalance: minor(customer.walletPaid) + minor(customer.walletBonus),
+      walletBonus: minor(customer.walletBonus),
+      packages: packages.filter((p) => p.kind === 'ITEMS').map((p) => packageDto(p, currency)),
       // Older apps ignore this; their balance already includes the credit.
-      creditPackages: packages.filter((p) => p.kind === 'CREDIT').map((p) => creditPackageDto(p)),
+      creditPackages: packages.filter((p) => p.kind === 'CREDIT').map((p) => creditPackageDto(p, currency)),
       addresses: addresses.map(addressDto),
     };
   }
@@ -68,7 +78,7 @@ export default async function customerAppRoutes(app: FastifyInstance) {
     const draft = o ? null : await m.db.order.findFirst({ where: { id: orderId, customerId: m.customer.id, source: 'APP' }, include: ORDER_INCLUDE });
     const found = o ?? draft;
     if (!found) throw new AppError(404, 'not_found', 'Order not found');
-    return orderDto(found, found.payments, await itemLooks(m.db, [found]));
+    return orderDto(found, found.payments, await itemLooks(m.db, [found]), app.config.appSecret, m.settings.currency);
   }
 
   // ── Public ──────────────────────────────────────────────
@@ -86,12 +96,12 @@ export default async function customerAppRoutes(app: FastifyInstance) {
   });
 
   app.post('/auth/verify', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
-    const body = parse(z.object({ phone: z.string().min(6).max(20), laundryCode: z.string().min(1).max(20), otp: z.string().min(4).max(8) }), req.body);
+    const body = parse(z.object({ phone: z.string().min(6).max(20), laundryCode: z.string().min(1).max(20), otp: z.string().min(4).max(8), from: joinedFrom }), req.body);
     const phone = phoneOf(body.phone);
     const tenant = await tenantByCode(prisma, body.laundryCode);
     await verifyOtp(prisma, app.config.appSecret, phone, body.otp);
     const user = await prisma.appUser.upsert({ where: { phone }, update: {}, create: { phone } });
-    const { customer } = await joinShop(prisma, user, tenant);
+    const { customer } = await joinShop(prisma, user, tenant, body.from === 'market');
     // A shop that already knows this customer by name fills in the account's name.
     let name = user.name;
     if (!name && customer.name && customer.name !== `+${phone}` && !customer.name.startsWith('+')) {
@@ -106,13 +116,67 @@ export default async function customerAppRoutes(app: FastifyInstance) {
     };
   });
 
+  // ── Marketplace (public) ────────────────────────────────
+
+  const browsing = { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } };
+  const codeParam = z.object({ code: z.string().min(1).max(20) });
+  async function sendPublicImage(reply: FastifyReply, file: FileObject | null) {
+    const data = file ? await readFile(app, file) : null;
+    if (!file || !data) throw new AppError(404, 'not_found', 'No picture');
+    reply.header('Content-Type', file.mimeType);
+    // Loaded by web pages on other origins too; the URL carries the file id, so it never goes stale.
+    reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
+    reply.header('Cache-Control', 'public, max-age=86400');
+    return reply.send(data);
+  }
+
+  app.get('/market', browsing, async (req) => {
+    const q = parse(z.object({ q: z.string().max(80).optional(), area: z.string().max(40).optional(), country: z.enum(COUNTRY_CODES).optional() }), req.query);
+    return searchMarket(prisma, q);
+  });
+
+  app.get('/market/:code', browsing, async (req) => marketPage(prisma, parse(codeParam, req.params).code));
+
+  app.get('/market/:code/logo', async (req, reply) => {
+    const { tenant } = await publicListing(prisma, parse(codeParam, req.params).code);
+    const file = tenant.logoFileId ? await scopedDb(prisma, tenant.id).fileObject.findFirst({ where: { id: tenant.logoFileId, kind: 'LOGO' } }) : null;
+    return sendPublicImage(reply, file);
+  });
+
+  app.get('/market/:code/items/:itemId/image', async (req, reply) => {
+    const { code, itemId } = parse(codeParam.extend({ itemId: z.string().min(1).max(64) }), req.params);
+    const { tenant } = await publicListing(prisma, code);
+    const db = scopedDb(prisma, tenant.id);
+    const item = await db.itemType.findFirst({ where: { id: itemId, isActive: true }, select: { imageFileId: true } });
+    return sendPublicImage(reply, item?.imageFileId ? await db.fileObject.findFirst({ where: { id: item.imageFileId, kind: 'ITEM_IMAGE' } }) : null);
+  });
+
+  app.post('/market/reviews/:reviewId/report', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const user = await requireAppUser(prisma, req);
+    await reportReview(prisma, user.id, parse(z.object({ reviewId: z.string().min(1).max(64) }), req.params).reviewId);
+    return reply.status(204).send();
+  });
+
+  app.get('/laundries/:id/review', async (req) => myReview(await member(req)));
+
+  app.put('/laundries/:id/review', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const m = await member(req);
+    return saveReview(m, parse(z.object({ rating: z.number().int().min(1).max(5), comment: z.string().trim().max(500).default('') }), req.body));
+  });
+
+  app.delete('/laundries/:id/review', async (req, reply) => {
+    const m = await member(req);
+    await m.db.review.deleteMany({ where: { customerId: m.customer.id } });
+    return reply.status(204).send();
+  });
+
   // ── Account ─────────────────────────────────────────────
 
   app.post('/laundries/join', async (req) => {
     const user = await requireAppUser(prisma, req);
-    const { code } = parse(z.object({ code: z.string().min(1).max(20) }), req.body);
+    const { code, from } = parse(z.object({ code: z.string().min(1).max(20), from: joinedFrom }), req.body);
     const tenant = await tenantByCode(prisma, code);
-    await joinShop(prisma, user, tenant);
+    await joinShop(prisma, user, tenant, from === 'market');
     const m = await memberOf(prisma, user, tenant.id);
     return { laundry: await laundryDto(m.db, tenant), membership: await membership(m) };
   });
@@ -199,7 +263,7 @@ export default async function customerAppRoutes(app: FastifyInstance) {
     ]);
     const pay = new Map(payments.map((p) => [p.id, p]));
     const nos = new Map(orders.map((o) => [o.id, o.orderNo]));
-    return txns.map((t) => transactionDto(t, t.paymentId ? pay.get(t.paymentId) : undefined, t.orderId ? nos.get(t.orderId) : null));
+    return txns.map((t) => transactionDto(t, t.paymentId ? pay.get(t.paymentId) : undefined, t.orderId ? nos.get(t.orderId) : null, m.settings.currency));
   });
 
   // Online top-ups need a payment gateway, which isn't connected: top up at the counter.
@@ -223,6 +287,7 @@ export default async function customerAppRoutes(app: FastifyInstance) {
     lines: z.array(lineSchema).min(1).max(100),
     express: z.boolean().default(false),
     handover: handoverSchema,
+    code: z.string().max(40).nullish(),
   });
   const slotSchema = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), slotId: z.string().min(1).max(20) });
 
@@ -235,7 +300,7 @@ export default async function customerAppRoutes(app: FastifyInstance) {
       take: 200,
     });
     const looks = await itemLooks(m.db, orders);
-    return orders.map((o) => orderDto(o, o.payments, looks));
+    return orders.map((o) => orderDto(o, o.payments, looks, app.config.appSecret, m.settings.currency));
   });
 
   app.get('/laundries/:id/orders/:orderId', async (req) => {
@@ -265,7 +330,12 @@ export default async function customerAppRoutes(app: FastifyInstance) {
       req.body,
     );
     const id = await placeOrder(m, body);
-    return loadOrder(m, id);
+    const o = await loadOrder(m, id);
+    // A repeated request (same key) finds the order already placed; tell the shop once.
+    if (Date.now() - Date.parse(o.createdAt) < 30_000) {
+      await notifyStaff(app, m.tenant.id, 'new_order', { name: m.customer.name, no: o.number }, { any: [['pos', 'create'], ['tracking', 'edit']] }, { orderId: id });
+    }
+    return o;
   });
 
   app.post('/laundries/:id/orders/:orderId/cancel', async (req) => {
@@ -282,7 +352,65 @@ export default async function customerAppRoutes(app: FastifyInstance) {
     const { orderId } = parse(z.object({ orderId: z.string().min(1).max(64) }), req.params);
     const { plate } = parse(z.object({ plate: z.string().trim().min(1).max(40) }), req.body);
     await announceArrival(m, orderId, plate);
+    const o = await loadOrder(m, orderId);
+    await notifyStaff(app, m.tenant.id, 'outside', { name: m.customer.name, no: o.number }, { any: [['delivery', 'create']] }, { orderId });
+    return o;
+  });
+
+  // ── Problems with an order ──────────────────────────────
+
+  app.post('/laundries/:id/orders/:orderId/issues', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const m = await member(req);
+    const { orderId } = parse(z.object({ orderId: z.string().min(1).max(64) }), req.params);
+    const body = parse(z.object({ kind: z.enum(ISSUE_KINDS), text: z.string().trim().max(500).default('') }), req.body);
+    await m.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM "Order" WHERE id = ${orderId} AND "tenantId" = ${m.tenant.id} FOR UPDATE`;
+      const o = await tx.order.findFirst({ where: { id: orderId, customerId: m.customer.id }, include: { issues: true } });
+      if (!o) throw new AppError(404, 'not_found', 'Order not found');
+      if (!canReport(o, o.issues.some((i) => !i.resolvedAt))) throw new AppError(409, 'invalid_order', 'You can’t report a problem with this order');
+      await tx.orderIssue.create({ data: { tenantId: m.tenant.id, orderId, customerId: m.customer.id, kind: body.kind, text: body.text } });
+    });
+    const o = await loadOrder(m, orderId);
+    await notifyStaff(app, m.tenant.id, 'issue', { name: m.customer.name, no: o.number }, { any: [['customers', 'edit']] }, { screen: 'issues' });
+    return o;
+  });
+
+  /** The laundry didn't sort it out: Ghassla looks at it. */
+  app.post('/laundries/:id/orders/:orderId/issues/:issueId/escalate', async (req) => {
+    const m = await member(req);
+    const { orderId, issueId } = parse(z.object({ orderId: z.string().min(1).max(64), issueId: z.string().min(1).max(64) }), req.params);
+    const issue = await m.db.orderIssue.findFirst({ where: { id: issueId, orderId, customerId: m.customer.id } });
+    if (!issue) throw new AppError(404, 'not_found', 'Problem not found');
+    if (!canEscalate(issue)) throw new AppError(409, 'invalid_order', 'Give the laundry a day to answer first');
+    // It is open again until Ghassla closes it.
+    await m.db.orderIssue.update({ where: { id: issueId }, data: { escalatedAt: new Date(), resolvedAt: null } });
     return loadOrder(m, orderId);
+  });
+
+  // ── Bring a friend, repeat orders ───────────────────────
+
+  app.get('/laundries/:id/referral', async (req) => {
+    const m = await member(req);
+    if (!m.settings.customerApp.referral.enabled) throw new AppError(404, 'not_found', 'This laundry has no friend offer');
+    const friends = await m.db.order.count({ where: { referrerId: m.customer.id, status: 'DELIVERED' } });
+    return { code: await referralCodeOf(m.db, m.customer), friends };
+  });
+
+  app.get('/laundries/:id/repeats', async (req) => listRepeats(await member(req)));
+
+  app.post('/laundries/:id/repeats', async (req) => {
+    const m = await member(req);
+    assertWritable(m);
+    const body = parse(z.object({ orderId: z.string().min(1).max(64), everyDays: z.number().refine((d) => (REPEAT_DAYS as readonly number[]).includes(d)) }), req.body);
+    await createRepeat(m, body.orderId, body.everyDays);
+    return listRepeats(m);
+  });
+
+  app.delete('/laundries/:id/repeats/:repeatId', async (req) => {
+    const m = await member(req);
+    const { repeatId } = parse(z.object({ repeatId: z.string().min(1).max(64) }), req.params);
+    await m.db.repeatOrder.deleteMany({ where: { id: repeatId, customerId: m.customer.id } });
+    return listRepeats(m);
   });
 
   // ── Addresses ───────────────────────────────────────────
@@ -290,24 +418,32 @@ export default async function customerAppRoutes(app: FastifyInstance) {
   const addressSchema = z.object({
     label: z.string().trim().min(1).max(30),
     area: z.string().trim().min(1).max(80),
-    block: z.string().trim().min(1).max(10),
-    road: z.string().trim().min(1).max(10),
-    building: z.string().trim().min(1).max(20),
+    /** Only Bahrain and Kuwait have numbered blocks. */
+    block: z.string().trim().max(20).default(''),
+    /** A road number in Bahrain, a street name or number elsewhere. */
+    road: z.string().trim().min(1).max(80),
+    building: z.string().trim().min(1).max(60),
     flat: z.string().trim().max(20).nullish(),
     notes: z.string().trim().max(200).nullish(),
     geo: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).nullish(),
     isDefault: z.boolean().optional(),
   });
 
+  const readAddress = (m: Member, raw: unknown) => {
+    const a = parse(addressSchema, raw);
+    if (!a.block && currencyInfo(m.settings.currency).country.blocks) throw new AppError(400, 'validation', 'Enter the block');
+    return a;
+  };
+
   app.post('/laundries/:id/addresses', async (req) => {
     const m = await member(req);
-    return addressDto(await saveAddress(m, parse(addressSchema, req.body)));
+    return addressDto(await saveAddress(m, readAddress(m, req.body)));
   });
 
   app.put('/laundries/:id/addresses/:addressId', async (req) => {
     const m = await member(req);
     const { addressId } = parse(z.object({ addressId: z.string().min(1).max(64) }), req.params);
-    return addressDto(await saveAddress(m, { ...parse(addressSchema, req.body), id: addressId }));
+    return addressDto(await saveAddress(m, { ...readAddress(m, req.body), id: addressId }));
   });
 
   app.delete('/laundries/:id/addresses/:addressId', async (req, reply) => {

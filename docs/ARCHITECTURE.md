@@ -43,7 +43,7 @@ In Docker, one Node process serves the API under `/api` and, in production, the 
 - **Delivery.** Partial pickup is supported (deliver the pieces that are ready). Delivery can require payment first (setting).
 - **Express.** A per-item express price, or a percent / fixed surcharge, plus an earlier expected-ready time computed from the shop's working hours.
 - **Editing.** An order can be edited until processing starts; cancelling an order needs the cancel permission and a reason, and the refund goes to the original method, cash or the wallet.
-- **Dates.** `businessDate` is a `YYYY-MM-DD` string in Asia/Bahrain time, so reports and the cash closing never depend on the server's time zone.
+- **Dates.** `businessDate` is a `YYYY-MM-DD` string on the shop's own clock (UTC+3, or UTC+4 for AED and OMR shops), so reports and the cash closing never depend on the server's time zone.
 
 ## Money
 
@@ -78,9 +78,15 @@ The barcode library (bwip-js, ~900 kB) lives in `@laundry/shared/print` and is o
 
 React 19, Vite, Tailwind 4, react-router, TanStack Query. Every route is lazy-loaded. A manual service worker and manifest make it installable (PWA); API calls are never cached. USB barcode scanners are handled as fast keyboard bursts; the camera scanner (zxing) loads only on the scan page. Every string comes from `en.json` through i18next (`npm run check:i18n` fails the build if a key is missing), so a second language is a translation file, not a refactor. Customer names and notes accept Arabic text and are rendered with `bidi` isolation. The server uses the same `en.json` for PDFs and report headings.
 
+## Marketplace and the owner's app
+
+`marketplace.service.ts` holds the one rule for who is visible (customer app on, not suspended, listing on and approved, no close request); the app's search, laundry pages and the public web page all use it. A listing has a `draft` the owner edits and a `live` copy Ghassla approved. The first order from a listed laundry creates the customer there. `/api/v1/business/*` serves the laundry side of the app: sign-in returns a token for the same `Session` the web uses, so roles, read-only mode and the audit log apply unchanged, and orders and money go through the same services as the web.
+
+`growth.service.ts` holds what follows from an order moving on (`settleOrder`, called once from `syncOrderStatus`): whether it was late, the late credit, Ghassla's fee and the reward for bringing a friend. `promisedAt` is frozen when the order is received, so editing the ready time can't avoid a late credit. A promo or referral code is stored on the order and its discount is the order discount; it is checked again under a row lock when the order is placed. `repeat.service.ts` places repeat orders through the customer's own `placeOrder`, with the pickup date in the idempotency key. Staff alerts (`staff-notices.ts`) go to `StaffPushToken`, chosen by permission.
+
 ## Data model (Prisma)
 
-`Plan`, `Tenant`, `Role`, `User`, `Session`, `Device`, `AuditLog`, `FileObject` · `ItemType`, `ServiceType`, `PriceListEntry` · `Customer`, `WalletTransaction`, `Package`, `CustomerPackage` · `Order`, `OrderItem`, `OrderPiece`, `OrderEvent`, `Payment`, `CashClosing` · `ExpenseCategory`, `Expense`, `RecurringExpense` · `Employee`, `EmployeeDocument`, `Attendance`, `EmployeeAdjustment`, `PayrollRun`, `PayrollItem`, `LeaveRecord`.
+`Plan`, `Tenant`, `Role`, `User`, `Session`, `Device`, `AuditLog`, `FileObject` · `ItemType`, `ServiceType`, `PriceListEntry` · `Customer`, `WalletTransaction`, `Package`, `CustomerPackage` · `Order`, `OrderItem`, `OrderPiece`, `OrderEvent`, `Payment`, `CashClosing` · `ExpenseCategory`, `Expense`, `RecurringExpense` · `MarketListing`, `Offer`, `Review`, `SignupRequest` · `Employee`, `EmployeeDocument`, `Attendance`, `EmployeeAdjustment`, `PayrollRun`, `PayrollItem`, `LeaveRecord`.
 
 ## Ready for later phases
 

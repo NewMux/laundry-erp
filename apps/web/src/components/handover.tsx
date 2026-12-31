@@ -1,3 +1,5 @@
+import i18n, { currentLang } from '../i18n';
+import { shopCurrencyInfo } from '../lib/format';
 import { useTranslation } from 'react-i18next';
 import { MapPin, Store, Truck } from 'lucide-react';
 import { Badge } from './ui';
@@ -8,13 +10,16 @@ export interface HandoverInfo {
   appRef?: string | null;
   inbound?: 'DROPOFF' | 'PICKUP';
   outbound?: 'COLLECT' | 'DELIVERY';
-  handoverStatus?: 'AWAITING_DROPOFF' | 'AWAITING_PICKUP' | 'PICKUP_EN_ROUTE' | 'OUT_FOR_DELIVERY' | null;
+  handoverStatus?: 'AWAITING_DROPOFF' | 'AWAITING_PICKUP' | 'PICKUP_EN_ROUTE' | 'PICKED_UP' | 'OUT_FOR_DELIVERY' | null;
   pickupSlot?: Slot | null;
   deliverySlot?: Slot | null;
   address?: Address | null;
   /** "I'm outside": the car number the customer gave from the app, and when. */
   curbsidePlate?: string | null;
   curbsideAt?: string | null;
+  driverName?: string | null;
+  handedTo?: string | null;
+  handedVerified?: boolean;
 }
 interface Slot {
   date: string;
@@ -40,23 +45,25 @@ const hours = (s: Slot) => (s.startHour !== undefined && s.endHour !== undefined
 export function slotText(s: Slot | null | undefined): string {
   if (!s) return '—';
   const d = new Date(`${s.date}T12:00:00+03:00`);
-  const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Bahrain' });
-  return `${day} · ${s.label.en}${hours(s)}`;
+  const day = d.toLocaleDateString(currentLang() === 'ar' ? 'ar-BH-u-nu-latn-ca-gregory' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Bahrain' });
+  return `${day} · ${s.label[currentLang()] || s.label.en}${hours(s)}`;
 }
 
 export function addressText(a: Address): string {
-  return [a.area, `Block ${a.block}`, `Road ${a.road}`, `Building ${a.building}`, a.flat ? `Flat ${a.flat}` : ''].filter(Boolean).join(', ');
+  // Roads are numbered in Bahrain and named elsewhere ("King Fahd Road"), where the word would only repeat.
+  const road = /^\d+$/.test(a.road) ? `${i18n.t('customers.addrRoad')} ${a.road}` : a.road;
+  return [a.area, a.block && `${i18n.t('customers.addrBlock')} ${a.block}`, road, `${i18n.t('customers.addrBuilding')} ${a.building}`, a.flat && `${i18n.t('customers.addrFlat')} ${a.flat}`].filter(Boolean).join(currentLang() === 'ar' ? '، ' : ', ');
 }
 
 export function mapLink(a: Address): string {
-  const q = a.geo ? `${a.geo.lat},${a.geo.lng}` : `${addressText(a)}, Bahrain`;
+  const q = a.geo ? `${a.geo.lat},${a.geo.lng}` : `${addressText(a)}, ${shopCurrencyInfo().country.name.en}`;
   return `https://maps.google.com/?q=${encodeURIComponent(q)}`;
 }
 
 /** "App · Pickup booked" style badge for lists. */
 export function HandoverBadge({ o }: { o: HandoverInfo }) {
   const { t } = useTranslation();
-  if (o.handoverStatus) return <Badge color={o.handoverStatus === 'PICKUP_EN_ROUTE' || o.handoverStatus === 'OUT_FOR_DELIVERY' ? 'blue' : 'purple'}>{t(`handover.status.${o.handoverStatus}`)}</Badge>;
+  if (o.handoverStatus) return <Badge color={o.handoverStatus === 'PICKUP_EN_ROUTE' || o.handoverStatus === 'PICKED_UP' || o.handoverStatus === 'OUT_FOR_DELIVERY' ? 'blue' : 'purple'}>{t(`handover.status.${o.handoverStatus}`)}</Badge>;
   if (o.source === 'APP') return <Badge color="purple">{t('handover.app')}</Badge>;
   return null;
 }
@@ -77,6 +84,11 @@ export function HandoverDetails({ o, compact }: { o: HandoverInfo; compact?: boo
     <div className="space-y-2 text-sm">
       {leg(o.inbound === 'PICKUP', o.inbound === 'PICKUP' ? t('handover.pickup') : t('handover.dropoff'), o.pickupSlot)}
       {leg(o.outbound === 'DELIVERY', o.outbound === 'DELIVERY' ? t('handover.delivery') : t('handover.collect'), o.deliverySlot)}
+      {(o.driverName || o.handedTo || o.handedVerified) && (
+        <div className="text-slate-600">
+          {[o.driverName && `${t('drivers.driver')}: ${o.driverName}`, o.handedVerified && t('drivers.codeGiven'), o.handedTo && `${t('drivers.takenBy')}: ${o.handedTo}`].filter(Boolean).join(' · ')}
+        </div>
+      )}
       {usesDriver(o) && o.address && (
         <div className="flex items-start gap-2">
           <MapPin className="mt-0.5 size-4 shrink-0 text-rose-500" />

@@ -21,10 +21,12 @@ export default async function catalogRoutes(app: FastifyInstance) {
     ]);
     const showPrices = hasCap(a.perms, 'viewPrices');
     return {
-      items: items.map((i) => ({ id: i.id, name: i.name, imageKey: i.imageKey, imageFileId: i.imageFileId, category: i.category, unit: i.unit })),
+      // Arabic names (nameAr) for an Arabic screen; the English name stands in where there is none.
+      items: items.map((i) => ({ id: i.id, name: i.name, nameAr: i.nameAr, imageKey: i.imageKey, imageFileId: i.imageFileId, category: i.category, unit: i.unit })),
       services: services.map((s) => ({
         id: s.id,
         name: s.name,
+        nameAr: s.nameAr,
         iconKey: s.iconKey,
         requiresProcessing: s.requiresProcessing,
         requiresIroning: s.requiresIroning,

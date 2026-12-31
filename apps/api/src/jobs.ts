@@ -1,16 +1,20 @@
-import type { FastifyBaseLogger } from 'fastify';
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import type { PrismaClient, Tenant } from '@prisma/client';
-import { DEFAULT_WORKING_HOURS, parseSettings, type WorkingHours } from '@laundry/shared';
+import { DEFAULT_WORKING_HOURS, bhDate, parseSettings, promiseOf, slotInstant, type WorkingHours } from '@laundry/shared';
+import { inShop } from './lib/request-context';
 import type { Ctx } from './lib/service-context';
 import { tenantDb, type TenantDb } from './lib/tenant-db';
 import { generateRecurringExpenses } from './modules/finance.service';
 import { expirePackages } from './modules/wallet.service';
+import { runRepeatOrders } from './modules/repeat.service';
+import { notifyStaff } from './modules/staff-notices';
 import { subscriptionInfo } from './lib/subscription';
 
 /**
  * Housekeeping jobs. Docker runs all of them hourly in-process (scheduleJobs);
  * on Vercel each one is a cron endpoint (modules/cron.routes.ts). All are
- * idempotent, so running them late, twice, or from both places is harmless.
+ * idempotent and safe to run concurrently (Vercel may deliver a cron twice),
+ * so running them late, twice at once, or from both places is harmless.
  */
 
 function systemCtx(t: Tenant): Ctx {
@@ -37,7 +41,8 @@ async function forEachActiveTenant(
   for (const t of tenants) {
     if (subscriptionInfo(t).readOnly) continue;
     try {
-      const n = await fn(tenantDb(prisma, t.id), systemCtx(t));
+      const ctx = systemCtx(t);
+      const n = await inShop(ctx.settings.currency, () => fn(tenantDb(prisma, t.id), ctx));
       if (n) log?.info({ tenant: t.slug, job, count: n }, 'job ran');
       total += n;
     } catch (e) {
@@ -65,6 +70,32 @@ export async function runSessionCleanup(prisma: PrismaClient) {
   return r.count;
 }
 
+/** Each morning, what has to be finished today and what is already late, on the phones of whoever runs the shop. */
+export function runMorningAlerts(app: FastifyInstance) {
+  return forEachActiveTenant(
+    app.prisma,
+    'morning-alerts',
+    async (db, ctx) => {
+      const now = new Date();
+      const endOfDay = slotInstant(bhDate(), 24);
+      const orders = await db.order.findMany({
+        where: { source: 'APP', status: { in: ['RECEIVED', 'IN_PROCESS', 'IRONING', 'READY'] } },
+        select: { status: true, outbound: true, promisedAt: true, deliverySlot: true },
+      });
+      const due = orders
+        // A collected order is done once it is ready; it may wait at the counter for days.
+        .filter((o) => o.status !== 'READY' || o.outbound === 'DELIVERY')
+        .map((o) => promiseOf(o))
+        .filter((p): p is Date => !!p && p <= endOfDay);
+      if (!due.length) return 0;
+      const late = due.filter((p) => p < now).length;
+      await notifyStaff(app, ctx.tenantId, 'morning', { due: due.length - late, late }, { any: [['settings', 'edit'], ['delivery', 'edit']] }, { screen: 'orders' });
+      return due.length;
+    },
+    app.log,
+  );
+}
+
 /** All housekeeping jobs, in order. */
 export async function runJobs(prisma: PrismaClient, log?: FastifyBaseLogger) {
   await runRecurringExpenses(prisma, log);
@@ -72,8 +103,18 @@ export async function runJobs(prisma: PrismaClient, log?: FastifyBaseLogger) {
   await runSessionCleanup(prisma);
 }
 
-export function scheduleJobs(prisma: PrismaClient, log?: FastifyBaseLogger) {
-  const run = () => runJobs(prisma, log).catch((e) => log?.error(e, 'jobs failed'));
+export function scheduleJobs(app: FastifyInstance) {
+  const run = async () => {
+    try {
+      await runJobs(app.prisma, app.log);
+      // These two reach people's phones, so they wait for the morning (UTC+3; an hour later in the UAE and Oman).
+      const hour = (new Date().getUTCHours() + 3) % 24;
+      if (hour === 7) await runMorningAlerts(app);
+      if (hour >= 8) await runRepeatOrders(app);
+    } catch (e) {
+      app.log.error(e, 'jobs failed');
+    }
+  };
   setTimeout(run, 10_000);
   return setInterval(run, 60 * 60 * 1000);
 }

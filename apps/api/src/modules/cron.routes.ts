@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { AppError, notFound } from '../lib/errors';
-import { runPackageExpiry, runRecurringExpenses, runSessionCleanup } from '../jobs';
+import { runRepeatOrders } from './repeat.service';
+import { runMorningAlerts, runPackageExpiry, runRecurringExpenses, runSessionCleanup } from '../jobs';
 
 /**
  * Housekeeping jobs as HTTP endpoints for Vercel Cron (see vercel.json "crons").
@@ -23,6 +24,8 @@ export default async function cronRoutes(app: FastifyInstance) {
     'recurring-expenses': () => runRecurringExpenses(app.prisma, app.log),
     'package-expiry': () => runPackageExpiry(app.prisma, app.log),
     'session-cleanup': () => runSessionCleanup(app.prisma),
+    'morning-alerts': () => runMorningAlerts(app),
+    'repeat-orders': () => runRepeatOrders(app),
   };
 
   for (const [name, run] of Object.entries(jobs)) {

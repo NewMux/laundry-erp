@@ -1,9 +1,9 @@
 import { toFils, fromFils } from './money';
 import type { AppSlot, CustomerAppSettings } from './settings';
-import { TZ_OFFSET, addDays, bhDate } from './time';
+import { addDays, bhDate, tzOffset } from './time';
 
 /**
- * Pickup and delivery rules for the customer app, in Bahrain time. The API
+ * Pickup and delivery rules for the customer app, in the shop's time. The API
  * validates bookings with these and the staff app displays them, so the two
  * always agree. The customer app has the same rules (lib/handover.ts there).
  */
@@ -45,11 +45,11 @@ export function driverFee(a: CustomerAppSettings, h: Handover, valueBeforeVat: n
   return fromFils((pickup ? toFils(a.pickup.fee) : 0) + (delivery ? toFils(a.delivery.fee) : 0));
 }
 
-/** The instant `hour` o'clock (Bahrain) on a YYYY-MM-DD day. Hour 24 is the next midnight. */
+/** The instant `hour` o'clock (shop time) on a YYYY-MM-DD day. Hour 24 is the next midnight. */
 export function slotInstant(date: string, hour: number): Date {
   const day = hour >= 24 ? addDays(date, 1) : date;
   const h = String(hour % 24).padStart(2, '0');
-  return new Date(`${day}T${h}:00:00.000${TZ_OFFSET}`);
+  return new Date(`${day}T${h}:00:00.000${tzOffset()}`);
 }
 
 /** Windows close an hour before they end. */

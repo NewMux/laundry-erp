@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { DEFAULT_ROLE_PERMISSIONS, parseSettings, sanitizePermissions, tenantSettingsSchema, type RoleKey } from '@laundry/shared';
+import { DEFAULT_ROLE_PERMISSIONS, parseSettings, referralDefaults, sanitizePermissions, tenantSettingsSchema, type RoleKey } from '@laundry/shared';
 import { audit, perm, requireTenant } from '../lib/context';
 import { AppError, forbidden, notFound } from '../lib/errors';
 import { IMAGE_TYPES, saveUpload } from '../lib/files';
@@ -8,9 +8,23 @@ import { maxUsersFor, planFeatures, subscriptionInfo } from '../lib/subscription
 import { parse, zOptStr } from '../lib/validate';
 import { workingHoursSchema } from './onboarding.routes';
 import crypto from 'node:crypto';
-import type { PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/**
+ * Whether the shop's currency is fixed: once it has orders, payments or expenses, their amounts are
+ * in that currency, and switching would quietly relabel them.
+ */
+async function currencyLocked(prisma: PrismaClient, tenantId: string): Promise<boolean> {
+  const where = { tenantId };
+  const [order, payment, expense] = await Promise.all([
+    prisma.order.findFirst({ where, select: { id: true } }),
+    prisma.payment.findFirst({ where, select: { id: true } }),
+    prisma.expense.findFirst({ where, select: { id: true } }),
+  ]);
+  return !!(order || payment || expense);
+}
 
 /** A unique 6-character code customers type or scan to join the shop in the app (no 0/O, 1/I). */
 export async function assignCustomerCode(prisma: PrismaClient, tenantId: string): Promise<string> {
@@ -43,6 +57,7 @@ export default async function settingsRoutes(app: FastifyInstance) {
         workingHours: t.workingHours,
       },
       settings: parseSettings(t.settings),
+      currencyLocked: await currencyLocked(app.prisma, a.tenant.id),
       supportAccessUntil: t.supportAccessUntil,
     };
   });
@@ -73,7 +88,20 @@ export default async function settingsRoutes(app: FastifyInstance) {
     const a = requireTenant(req);
     const body = parse(tenantSettingsSchema, req.body);
     const before = parseSettings(a.tenant.settings);
+    if (body.currency !== before.currency && (await currencyLocked(app.prisma, a.tenant.id))) {
+      throw new AppError(409, 'CURRENCY_LOCKED', 'The currency cannot change: the shop already has orders or payments.', undefined, { key: 'CURRENCY_LOCKED' });
+    }
+    if (body.currency !== before.currency) {
+      // The friend reward's starting amounts mean something else in the new currency.
+      const { referral } = body.customerApp;
+      if (!referral.enabled) Object.assign(referral, referralDefaults(body.currency));
+      // The page names areas of the old country, so it comes down until the owner has chosen new ones.
+      await app.tdb(req).marketListing.updateMany({ data: { enabled: false, live: Prisma.DbNull, submittedAt: null } });
+    }
     await app.prisma.tenant.update({ where: { id: a.tenant.id }, data: { settings: body as object } });
+    if (body.currency !== before.currency) {
+      await audit(app.tdb(req), req, 'settings.currency_changed', 'tenant', a.tenant.id, { currency: before.currency }, { currency: body.currency });
+    }
     // Turning the customer app on gives the shop its customer code (kept if turned off and on again).
     let customerCode = a.tenant.customerCode;
     if (body.customerApp.enabled && !customerCode) customerCode = await assignCustomerCode(app.prisma, a.tenant.id);

@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { can } from '@laundry/shared';
-import { DEVICE_COOKIE, SESSION_COOKIE, audit, requireAuth, scopedDb } from '../lib/context';
+import { DEVICE_COOKIE, SESSION_COOKIE, audit, requireAuth, scopedDb, type AuthContext } from '../lib/context';
+import { checkPasswordLogin, recordLogin } from '../lib/staff-login';
 import { createSession as createSessionLib, trustDevice as trustDeviceLib } from '../lib/session';
 import { hashPassword, sha256, verifyPassword } from '../lib/crypto';
 import { sendMail } from '../lib/mail';
@@ -14,9 +15,37 @@ import { parseSettings } from '@laundry/shared';
 const MAX_FAILED = 5;
 const LOCK_MINUTES = 15;
 
-/** Compared against when the account doesn't exist, so "no such user" takes as long as "wrong password". */
-let dummyHash: Promise<string> | null = null;
-const timingDummy = () => (dummyHash ??= hashPassword('not-a-real-password'));
+/** Who is signed in, for the web app and the phone app. */
+export function meDto(a: AuthContext | null) {
+  if (!a) return { user: null };
+  const t = a.tenant;
+  return {
+    user: a.user,
+    supportMode: a.supportMode,
+    role: a.roleKey ? { key: a.roleKey, name: a.roleName } : null,
+    permissions: a.perms,
+    tenant: t
+      ? {
+          id: t.id,
+          slug: t.slug,
+          name: t.name,
+          logoFileId: t.logoFileId,
+          vatNumber: t.vatNumber,
+          crNumber: t.crNumber,
+          address: t.address,
+          phone: t.phone,
+          workingHours: t.workingHours,
+          settings: parseSettings(t.settings),
+          plan: t.plan ? { name: t.plan.name, code: t.plan.code } : null,
+          features: a.features,
+        }
+      : null,
+    subscription: a.subscription,
+    canCheckIn: !!a.user.employeeId,
+    isOwner: a.roleKey === 'OWNER',
+    reportsAllowed: can(a.perms, 'reports'),
+  };
+}
 
 export default async function authRoutes(app: FastifyInstance) {
   const { prisma, config } = app;
@@ -48,51 +77,10 @@ export default async function authRoutes(app: FastifyInstance) {
 
   app.post('/login', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
     const body = parse(loginSchema, req.body);
-    const ident = body.identifier.toLowerCase();
-    let user;
-    if (ident.includes('@')) {
-      user = await prisma.user.findUnique({ where: { email: ident }, include: { tenant: true } });
-    } else {
-      if (!body.shopCode) throw new AppError(400, 'SHOP_REQUIRED', 'Enter your shop code to sign in with a username');
-      const tenant = await prisma.tenant.findUnique({ where: { slug: body.shopCode } });
-      if (tenant) {
-        user = await prisma.user.findUnique({
-          where: { tenantId_username: { tenantId: tenant.id, username: ident } },
-          include: { tenant: true },
-        });
-      }
-    }
-    const invalid = new AppError(401, 'INVALID_LOGIN', 'Incorrect sign-in details');
-    if (!user || !user.isActive) {
-      await verifyPassword(body.password, await timingDummy());
-      throw invalid;
-    }
-    if (user.lockedUntil && user.lockedUntil > new Date()) {
-      throw new AppError(423, 'LOCKED', 'Too many failed attempts. Try again in a few minutes.');
-    }
-    const ok = await verifyPassword(body.password, user.passwordHash);
-    if (!ok) {
-      const failed = user.failedLogins + 1;
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { failedLogins: failed >= MAX_FAILED ? 0 : failed, lockedUntil: failed >= MAX_FAILED ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null },
-      });
-      throw invalid;
-    }
-    if (user.tenant) {
-      const sub = subscriptionInfo(user.tenant);
-      if (sub.state === 'SUSPENDED') {
-        throw new AppError(403, 'TENANT_SUSPENDED', 'This account is suspended. Please contact Ghassla support.');
-      }
-    }
-    await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() } });
+    const user = await checkPasswordLogin(prisma, body);
+    await recordLogin(prisma, user, req.ip);
     await createSession(req, reply, user.id, user.tenantId);
-    if (user.tenantId) {
-      await trustDevice(reply, req, user.tenantId);
-      await scopedDb(prisma, user.tenantId).auditLog.create({
-        data: { tenantId: user.tenantId, userId: user.id, userName: user.name, action: 'auth.login', entity: 'user', entityId: user.id, ip: req.ip },
-      });
-    }
+    if (user.tenantId) await trustDevice(reply, req, user.tenantId);
     return { ok: true };
   });
 
@@ -194,37 +182,7 @@ export default async function authRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.get('/me', async (req) => {
-    const a = req.auth;
-    if (!a) return { user: null };
-    const t = a.tenant;
-    return {
-      user: a.user,
-      supportMode: a.supportMode,
-      role: a.roleKey ? { key: a.roleKey, name: a.roleName } : null,
-      permissions: a.perms,
-      tenant: t
-        ? {
-            id: t.id,
-            slug: t.slug,
-            name: t.name,
-            logoFileId: t.logoFileId,
-            vatNumber: t.vatNumber,
-            crNumber: t.crNumber,
-            address: t.address,
-            phone: t.phone,
-            workingHours: t.workingHours,
-            settings: parseSettings(t.settings),
-            plan: t.plan ? { name: t.plan.name, code: t.plan.code } : null,
-            features: a.features,
-          }
-        : null,
-      subscription: a.subscription,
-      canCheckIn: !!a.user.employeeId,
-      isOwner: a.roleKey === 'OWNER',
-      reportsAllowed: can(a.perms, 'reports'),
-    };
-  });
+  app.get('/me', async (req) => meDto(req.auth));
 
   const pwSchema = z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(8).max(200) });
   app.post('/change-password', async (req) => {
@@ -237,6 +195,14 @@ export default async function authRoutes(app: FastifyInstance) {
     await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(body.newPassword) } });
     await prisma.session.deleteMany({ where: { userId: user.id, id: { not: a.sessionId } } });
     return { ok: true };
+  });
+
+  /** The user's own screen language, kept for their next sign-in on any device. */
+  app.put('/language', async (req) => {
+    const a = requireAuth(req);
+    const { language } = parse(z.object({ language: z.enum(['en', 'ar']) }), req.body);
+    await prisma.user.update({ where: { id: a.user.id }, data: { language } });
+    return { ok: true, language };
   });
 
   const setPinSchema = z.object({ pin: z.string().regex(/^\d{4}$/, 'PIN must be 4 digits').nullable() });

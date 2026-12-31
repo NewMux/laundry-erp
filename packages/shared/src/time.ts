@@ -1,32 +1,42 @@
 /**
- * All business dates are in Asia/Bahrain (UTC+3, no daylight saving).
- * Business dates are plain "YYYY-MM-DD" strings.
+ * Business dates are plain "YYYY-MM-DD" strings in the shop's own time: UTC+3 in Bahrain, Saudi
+ * Arabia, Kuwait and Qatar, UTC+4 in the UAE and Oman (none has daylight saving). Which shop is
+ * being served is known to the surroundings, not to every function here: the API reads it from the
+ * request (lib/request-context.ts), the staff app from the signed-in shop. Without one it is UTC+3.
  */
-export const TIME_ZONE = 'Asia/Bahrain';
-export const TZ_OFFSET = '+03:00';
-const OFFSET_MS = 3 * 60 * 60 * 1000;
+export const DEFAULT_UTC_OFFSET = 3;
+let currentOffset: () => number = () => DEFAULT_UTC_OFFSET;
 
-/** "YYYY-MM-DD" for the given instant in Bahrain time. */
-export function bhDate(d: Date = new Date()): string {
-  return new Date(d.getTime() + OFFSET_MS).toISOString().slice(0, 10);
+/** Say where the shop's UTC offset (in hours) comes from. */
+export function setUtcOffset(source: () => number): void {
+  currentOffset = source;
 }
 
-/** "YYYY-MM" for the given instant in Bahrain time. */
+/** The shop's offset as ISO dates write it: "+03:00". */
+export const tzOffset = (hours = currentOffset()) => `+${String(hours).padStart(2, '0')}:00`;
+const local = (d: Date, hours = currentOffset()) => new Date(d.getTime() + hours * 3600_000).toISOString();
+
+/** "YYYY-MM-DD" for the given instant in the shop's time (or at `hours` ahead of UTC). */
+export function bhDate(d: Date = new Date(), hours?: number): string {
+  return local(d, hours).slice(0, 10);
+}
+
+/** "YYYY-MM" for the given instant in the shop's time. */
 export function bhMonth(d: Date = new Date()): string {
   return bhDate(d).slice(0, 7);
 }
 
-/** "HH:mm" for the given instant in Bahrain time. */
+/** "HH:mm" for the given instant in the shop's time. */
 export function bhTime(d: Date): string {
-  return new Date(d.getTime() + OFFSET_MS).toISOString().slice(11, 16);
+  return local(d).slice(11, 16);
 }
 
-/** Start of a Bahrain business day as a UTC instant. */
+/** Start of a business day as a UTC instant. */
 export function startOfDay(date: string): Date {
-  return new Date(`${date}T00:00:00.000${TZ_OFFSET}`);
+  return new Date(`${date}T00:00:00.000${tzOffset()}`);
 }
 
-/** Exclusive end of a Bahrain business day (start of next day). */
+/** Exclusive end of a business day (start of next day). */
 export function endOfDay(date: string): Date {
   return startOfDay(addDays(date, 1));
 }
@@ -64,9 +74,9 @@ export function weekday(date: string): number {
   return new Date(`${date}T00:00:00Z`).getUTCDay();
 }
 
-/** Combine a business date and "HH:mm" (Bahrain) into an instant. */
+/** Combine a business date and "HH:mm" (shop time) into an instant. */
 export function atTime(date: string, hhmm: string): Date {
-  return new Date(`${date}T${hhmm}:00.000${TZ_OFFSET}`);
+  return new Date(`${date}T${hhmm}:00.000${tzOffset()}`);
 }
 
 export function isValidDate(s: unknown): s is string {
@@ -121,14 +131,14 @@ export function expectedReadyAt(now: Date, hours: number, wh: WorkingHours = DEF
   return t;
 }
 
-/** "05/10/2026" (Bahrain time) */
+/** "05/10/2026" (shop time) */
 export function fmtDate(d: Date | string | null | undefined): string {
   if (!d) return '';
   const s = typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : bhDate(new Date(d));
   return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 }
 
-/** "05/10/2026 14:32" (Bahrain time) */
+/** "05/10/2026 14:32" (shop time) */
 export function fmtDateTime(d: Date | string | null | undefined): string {
   if (!d) return '';
   const date = new Date(d);

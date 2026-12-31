@@ -69,15 +69,29 @@ export async function applyWalletDelta(tx: TenantTx, ctx: Ctx, customerId: strin
   return { txn, paidAfter, bonusAfter, balanceAfter: addBhd(paidAfter, bonusAfter) };
 }
 
-/** Expire packages past their expiry date: unused bonus credit is removed, item packages close. */
+/**
+ * Expire packages past their expiry date: unused bonus credit is removed, item packages close.
+ *
+ * Safe to run concurrently: each package is re-read after locking its customer (every change to a
+ * package's bonus holds that lock), so a run that waited for another one sees the package already
+ * expired and skips it, instead of writing off the bonus a second time from the customer's other packages.
+ */
 export async function expirePackages(tx: TenantTx, ctx: Ctx, now = new Date()): Promise<number> {
-  const due = await tx.customerPackage.findMany({ where: { status: 'ACTIVE', expiresAt: { lt: now } } });
-  for (const p of due) {
-    if (p.kind === 'CREDIT' && num(p.bonusRemaining) > 0) {
-      const c = await lockCustomer(tx, ctx, p.customerId);
+  // Customers are locked in a fixed order, so two runs can't deadlock each other.
+  const due = await tx.customerPackage.findMany({
+    where: { status: 'ACTIVE', expiresAt: { lt: now } },
+    select: { id: true, customerId: true },
+    orderBy: [{ customerId: 'asc' }, { id: 'asc' }],
+  });
+  let expired = 0;
+  for (const { id, customerId } of due) {
+    const c = await lockCustomer(tx, ctx, customerId);
+    const p = await tx.customerPackage.findFirst({ where: { id } });
+    if (!p || p.status !== 'ACTIVE') continue;
+    if (p.kind === 'CREDIT') {
       const remove = Math.min(num(p.bonusRemaining), num(c.walletBonus));
       if (remove > 0) {
-        await applyWalletDelta(tx, ctx, p.customerId, {
+        await applyWalletDelta(tx, ctx, customerId, {
           paidDelta: 0,
           bonusDelta: -remove,
           type: 'EXPIRY',
@@ -87,6 +101,7 @@ export async function expirePackages(tx: TenantTx, ctx: Ctx, now = new Date()): 
       }
     }
     await tx.customerPackage.update({ where: { id: p.id }, data: { status: 'EXPIRED', bonusRemaining: 0 } });
+    expired++;
   }
-  return due.length;
+  return expired;
 }

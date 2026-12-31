@@ -7,7 +7,8 @@ export default defineConfig({
   server: {
     port: Number(process.env.WEB_PORT ?? 5173),
     host: true,
-    proxy: { '/api': { target: process.env.API_URL ?? 'http://localhost:3000', changeOrigin: false } },
+    // Laundries' public pages (/l/CODE) are rendered by the API.
+    proxy: Object.fromEntries(['/api', '^/l/'].map((path) => [path, { target: process.env.API_URL ?? 'http://localhost:3000', changeOrigin: false }])),
   },
   build: {
     target: 'es2022',

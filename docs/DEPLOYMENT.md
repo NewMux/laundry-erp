@@ -40,7 +40,7 @@ Uploaded files (logos, item photos, damage photos, staff documents) live in the 
 5. **Deploy.** The first start applies all migrations and creates the super admin. Sign in at `/login` with the super admin email and no shop code.
 6. **Test the backup once.** Run `docker compose exec backup backup.sh` from Coolify's terminal on the `backup` container, and check that the log ends with `Done`.
 
-Leave `SEED_DEMO=false` in production. On a staging server, `SEED_DEMO=true` creates the `demo` laundry.
+Leave `SEED_DEMO=false` in production. On a staging server, `SEED_DEMO=true` creates the `demo` laundry. Its default password `demo1234` is printed in this repository's README, so a production server never uses it: there the demo shop is only created with a strong `DEMO_PASSWORD` (12+ characters, not a common default), and every start warns in the log while an existing demo shop still accepts `demo1234`.
 
 ## Without Coolify
 
@@ -92,7 +92,7 @@ All of this is configured in [`vercel.json`](../vercel.json) using Vercel **serv
 | Docker does | Not possible on Vercel because | On Vercel instead |
 |---|---|---|
 | Chromium from Playwright + `fonts-noto-core` from apt | No system packages in a function | `@sparticuz/chromium` (unpacked to `/tmp` on the first PDF of an instance, ~2–3 s); Noto Sans / Arabic / Devanagari embedded as web fonts. Docker still uses `CHROMIUM_PATH` / its bundled Chromium. |
-| `setInterval` runs the jobs hourly | No long-running process | Three cron endpoints: `/api/cron/recurring-expenses`, `/api/cron/package-expiry`, `/api/cron/session-cleanup` |
+| `setInterval` runs the jobs hourly | No long-running process | Five cron endpoints under `/api/cron/`: `recurring-expenses`, `package-expiry`, `session-cleanup`, `morning-alerts`, `repeat-orders` |
 | `prisma migrate deploy` on every container start | Would run on every cold start, over the pooler | `apps/api/scripts/vercel-build.ts` in the `api` build, over `DIRECT_URL`, once per deployment |
 | Plans + super admin created on start; `SEED_DEMO` on start | Same | Same build script |
 | Uploads in the `uploads` volume | Function disk is per instance and wiped | Supabase Storage (`STORAGE_DRIVER=supabase`, the default when `SUPABASE_URL` is set). Without it, uploads answer `503 STORAGE_NOT_CONFIGURED` instead of being silently lost. |
@@ -103,7 +103,7 @@ All of this is configured in [`vercel.json`](../vercel.json) using Vercel **serv
 ### Limits to know (read before going live)
 
 - **Hobby plan is for non-commercial use.** A paid SaaS for laundries needs Vercel **Pro**.
-- **Cron on Hobby runs at most once a day** (and only within the scheduled hour). `vercel.json` schedules the three jobs daily around 00:05–00:25 Bahrain time (21:05–21:25 UTC). Effect: a recurring expense or a package expiry can show up to a day late, instead of up to an hour late in Docker. On Pro, change the schedules to hourly (e.g. `5 * * * *`).
+- **Cron on Hobby runs at most once a day** (and only within the scheduled hour). `vercel.json` schedules three jobs daily around 00:05–00:25 Bahrain time (21:05–21:25 UTC), and the two that reach people’s phones in the morning: `morning-alerts` at 07:40 and `repeat-orders` at 08:10 (it books the next day’s pickups). Effect: a recurring expense or a package expiry can show up to a day late, instead of up to an hour late in Docker. On Pro, the first three can run hourly (e.g. `5 * * * *`); keep the morning two daily.
 - **Rate limits** (staff login and PIN, public signup, shop-code lookup, order placement, sign-in codes) are counted in Postgres (table `RateLimitBucket`), not in memory, so they hold across all serverless instances. Each limited request costs one small database write; the daily `session-cleanup` job removes spent counters. If the counter store ever fails, requests are let through and the failure is logged (staff login also has its own account lockout).
 - **Security headers for the staff app.** In Docker the API serves the app with helmet; on Vercel the `web` service sends the same Content-Security-Policy and `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy` from `vercel.json` (the camera is allowed for the barcode scanner; microphone, location and payments are not). The policy lives in [`apps/api/src/lib/csp.ts`](../apps/api/src/lib/csp.ts); if you change it, copy it into `vercel.json` too, because `test/security-headers.test.ts` fails when they differ. Scripts, styles and images must come from the app itself: to add a third-party script or font, allow its host in the policy deliberately. HSTS is added by Vercel for HTTPS deployments.
 - **Request and response bodies are capped at 4.5 MB** on Vercel Functions. The web app scales photos above 3.5 MB down in the browser before uploading, so camera photos fit. PDFs over 4.5 MB (staff documents, expense receipts) cannot be uploaded, and a single report/export/PDF response over 4.5 MB fails. A large shop's *Export all data* workbook is the most likely to hit this.
@@ -136,9 +136,10 @@ All of this is configured in [`vercel.json`](../vercel.json) using Vercel **serv
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | *Project Settings → API Keys*: project URL and the **secret** (or legacy `service_role`) key. Server-side only. |
    | `SUPABASE_STORAGE_BUCKET` | `uploads` (created by the build) |
    | `SEED_DEMO` | `true` only on the test project, to create the `demo` shop |
+   | `DEMO_PASSWORD` | Password of the demo shop's users. Unset, it is the public `demo1234`, which a Production build refuses: there the demo shop is only created with 12+ characters that are not a common default, and the build log warns while an existing demo shop still accepts `demo1234` |
    | `MIGRATE_ON_BUILD` | See below |
 
-5. **Deploy.** The `api` build runs `prisma generate`, `prisma migrate deploy`, creates the plans and the super admin, the demo shop if `SEED_DEMO=true`, and the storage bucket. Then sign in at `/login`: the super admin with no shop code, or the demo shop (`demo` / `owner` / `demo1234`).
+5. **Deploy.** The `api` build runs `prisma generate`, `prisma migrate deploy`, creates the plans and the super admin, the demo shop if `SEED_DEMO=true`, and the storage bucket. Then sign in at `/login`: the super admin with no shop code, or the demo shop (`demo` / `owner` / `demo1234`, or `DEMO_PASSWORD` on Production).
 6. **Check the crons** in *Project → Settings → Cron Jobs*. Use *Run* once on each and check the response is `{"ok":true,…}`. Crons only run on the production deployment.
 
 ### Migrations and environments
@@ -206,6 +207,7 @@ Push to the deployed branch, then redeploy in Coolify (or enable auto-deploy). M
 | `CHROMIUM_PATH` | bundled headless shell | override only if you bring your own Chromium |
 | `RUN_MIGRATIONS` | `true` | set `false` to manage migrations yourself |
 | `SEED_DEMO` | `false` | creates the `demo` laundry on start |
+| `DEMO_PASSWORD` | `demo1234` outside production | password of the demo laundry's users; in production required (12+ characters, not a common default) or no demo laundry is created |
 | `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` | — | created only if no super admin exists |
 | `CRON_SECRET` | — | enables `/api/cron/*` (not needed in Docker: jobs run in-process) |
 | `WHATSAPP_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` / `WHATSAPP_OTP_TEMPLATE` / `WHATSAPP_OTP_LANGUAGE` | — / — / — / `en` | customer-app sign-in codes by WhatsApp (see below) |
@@ -232,8 +234,30 @@ Public signup is **off** by default (`PUBLIC_SIGNUP` unset or `false`): `/signup
 1. Agree the plan with the laundry and receive its payment (bank transfer, BenefitPay, cash: recorded by hand).
 2. Sign in as the platform super admin (no shop code) and create the shop: name, shop code, plan, and the owner's name, username and a temporary password. Give it a short trial (or 0 days) if the payment is already in.
 3. Open the shop and press **Renew** for the months paid. That activates the account, marks it paid and sets the period end. When the period ends the account becomes read-only; its data is never deleted.
-4. Send the owner the shop code, username and temporary password (they change it at first sign-in), or issue a **Reset link** instead.
+4. Send the owner the shop code and username with a **Reset link** (preferred: they choose their own password and you never know it), or with the temporary password. Nothing forces a temporary password to be changed, so ask the owner to change it at once from the user menu (**Change password**).
 5. If the shop will use the customer app, the owner turns on Settings → Customer app and gives customers the shop code.
+
+Owners can also ask for an account in the app. While `PUBLIC_SIGNUP` is off, the app verifies their mobile number and stores a request; it appears in the platform admin under Marketplace. Call them, create the shop as above, and mark the request handled. With `PUBLIC_SIGNUP=true` the app opens a trial account straight away.
+
+### Marketplace
+
+A laundry shows in the app's search and on its web page (`/l/<code>`) only when the customer app is on, the owner has filled in **Settings → Marketplace** (or *My shop* in the app) and turned it on, and Ghassla has approved the text in the platform admin. Later text changes wait for approval while the approved text keeps showing.
+
+The platform admin's Marketplace section also lists reported reviews (hide or keep) and owners who asked to close their account. A close request takes the page down at once; it deletes nothing. Agree the handover of the records with the owner (Settings → export), then suspend the shop.
+
+### Drivers
+
+A shop's owner adds a user with the **Driver** role (Settings → Users). Drivers sign in to the app (or the web) and see only their own stops and the ones nobody has taken: no prices list, customers, reports or settings. A manager can hand a stop to a driver under **Drivers**. At the door the driver enters the 4-digit code from the customer's app, or the name of whoever took the order, and records the money collected.
+
+### On-time promise and reported problems
+
+A laundry sets its late credit under **Settings → Offers & rewards**; 0 means no promise. The credit is the laundry's own money and goes to the customer's wallet as bonus. Orders put on hold and visits where nobody was home don't count as late.
+
+Customers report problems from an order. The laundry answers under **Problems**. After a day, or when the laundry closes it and the customer disagrees, the customer can bring Ghassla in: it appears in the platform admin under **Service** with both phone numbers, and only Ghassla can close it.
+
+### Fees
+
+Set each laundry's percentage in the platform admin on the laundry's own page: on customers who found it in the marketplace, or on every app order. The default is 0. The fee is fixed when an order is delivered, on its value before VAT and without driver charges, so a new percentage only affects later deliveries. **Income** lists what each laundry owes per month; mark a month paid once it is over and the money is in. Nothing is collected automatically. The laundry sees the same months under **Settings → Ghassla fees**.
 
 To let laundries sign themselves up for a trial instead, set `PUBLIC_SIGNUP=true` (and turn on the bot check below).
 

@@ -1,9 +1,13 @@
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { api } from './api';
 
 export interface CatalogItem {
   id: string;
   name: string;
+  /** Arabic name, set in the price list; shown instead of name on an Arabic screen. */
+  nameAr?: string | null;
   imageKey: string | null;
   imageFileId: string | null;
   category: string | null;
@@ -12,6 +16,7 @@ export interface CatalogItem {
 export interface CatalogService {
   id: string;
   name: string;
+  nameAr?: string | null;
   iconKey: string | null;
   requiresProcessing: boolean;
   requiresIroning: boolean;
@@ -59,8 +64,20 @@ export interface PosCatalog {
   packages: PackageDef[];
 }
 
+/**
+ * The counter's catalog. On an Arabic screen items and services carry their Arabic names (where the
+ * shop has set one); orders refer to them by id, so the server still records its own names.
+ */
 export function useCatalog() {
-  return useQuery({ queryKey: ['catalog-pos'], queryFn: () => api.get<PosCatalog>('/api/catalog/pos'), staleTime: 5 * 60_000 });
+  const { i18n } = useTranslation();
+  const q = useQuery({ queryKey: ['catalog-pos'], queryFn: () => api.get<PosCatalog>('/api/catalog/pos'), staleTime: 5 * 60_000 });
+  const arabic = i18n.language === 'ar';
+  const data = useMemo(() => {
+    if (!arabic || !q.data) return q.data;
+    const ar = <T extends { name: string; nameAr?: string | null }>(x: T): T => ({ ...x, name: x.nameAr?.trim() || x.name });
+    return { ...q.data, items: q.data.items.map(ar), services: q.data.services.map(ar) };
+  }, [q.data, arabic]);
+  return { ...q, data };
 }
 
 export function priceIndex(c: PosCatalog | undefined) {

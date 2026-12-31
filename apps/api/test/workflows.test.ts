@@ -227,6 +227,55 @@ describe('background jobs', () => {
     expect(c.walletPaid).toBe(10);
     expect(c.walletBonus).toBe(0);
   });
+
+  // Vercel can deliver a cron twice, and two deployments (or a manual run during the hourly one) can
+  // overlap: the jobs must not book or write off anything twice when they run at the same time.
+  const systemCtx = (tenantId: string) => ({
+    tenantId,
+    userId: 'system',
+    userName: 'System',
+    settings: parseSettings({}),
+    perms: DEFAULT_ROLE_PERMISSIONS.OWNER,
+    workingHours: DEFAULT_WORKING_HOURS,
+    roleKey: null,
+  });
+
+  it('books each recurring expense once when runs overlap', async () => {
+    const shop = await createShop(env.prisma);
+    const db = tenantDb(env.prisma, shop.tenant.id);
+    const cat = await db.expenseCategory.findFirstOrThrow({ where: { name: 'Rent' } });
+    const start = addDays(bhDate(), -65);
+    await db.recurringExpense.create({ data: { tenantId: shop.tenant.id, categoryId: cat.id, amount: 300, frequency: 'MONTHLY', anchorDay: Number(start.slice(8)), nextDate: start } });
+    const ctx = systemCtx(shop.tenant.id);
+    const runs = await Promise.all([1, 2, 3].map(() => generateRecurringExpenses(db, ctx)));
+    const expenses = await db.expense.findMany({ where: { categoryId: cat.id } });
+    expect(expenses.length).toBeGreaterThanOrEqual(2);
+    expect(expenses.length).toBeLessThanOrEqual(3);
+    expect(runs.reduce((a, b) => a + b, 0)).toBe(expenses.length);
+    expect(new Set(expenses.map((e) => e.date)).size).toBe(expenses.length);
+  });
+
+  it('writes off an expired bonus once when runs overlap, leaving other packages alone', async () => {
+    const shop = await createShop(env.prisma);
+    const owner = await loginAs(env.app, shop.slug, 'owner');
+    const pkg = (await owner.post('/api/catalog/packages', { name: 'Promo 10→15', kind: 'CREDIT', price: 10, creditValue: 15, validityDays: 30 })).json.package;
+    const cust = (await owner.post('/api/customers', { name: 'Two packages', mobile: '36000004' })).json.customer;
+    await owner.post('/api/wallet/topup', { customerId: cust.id, packageId: pkg.id, method: 'CASH' });
+    await owner.post('/api/wallet/topup', { customerId: cust.id, packageId: pkg.id, method: 'CASH' });
+    const db = tenantDb(env.prisma, shop.tenant.id);
+    const [expiring, keeping] = await db.customerPackage.findMany({ where: { customerId: cust.id }, orderBy: { createdAt: 'asc' } });
+    await db.customerPackage.update({ where: { id: expiring.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    const ctx = systemCtx(shop.tenant.id);
+    const runs = await Promise.all([1, 2, 3].map(() => db.$transaction((tx) => expirePackages(tx, ctx))));
+    expect(runs.reduce((a, b) => a + b, 0)).toBe(1);
+    const c = (await owner.get(`/api/customers/${cust.id}`)).json.customer;
+    expect(c.walletPaid).toBe(20);
+    expect(c.walletBonus).toBe(5);
+    expect(await db.walletTransaction.count({ where: { customerId: cust.id, type: 'EXPIRY' } })).toBe(1);
+    const kept = await db.customerPackage.findFirstOrThrow({ where: { id: keeping.id } });
+    expect(kept.status).toBe('ACTIVE');
+    expect(Number(kept.bonusRemaining)).toBe(5);
+  });
 });
 
 describe('customers import/export and files', () => {

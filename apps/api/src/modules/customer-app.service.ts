@@ -17,10 +17,13 @@ import {
 import { scopedDb } from '../lib/context';
 import { AppError } from '../lib/errors';
 import { num } from '../lib/prisma';
+import { enterShop } from '../lib/request-context';
 import type { Ctx } from '../lib/service-context';
 import { subscriptionInfo } from '../lib/subscription';
 import type { TenantDb, TenantTx } from '../lib/tenant-db';
-import { appIcon } from './customer-app.dto';
+import { appIcon, minorUnits } from './customer-app.dto';
+import { checkCode, type CodeProblem, type CodeResult } from './growth.service';
+import { lockCustomer } from './wallet.service';
 import { cancelOrder, createOrder, priceOrder, type OrderInput, type OrderLineInput, type PricedOrder } from './orders.service';
 
 /** A customer acting in one shop through the app. */
@@ -52,6 +55,7 @@ function appCtx(tenant: Tenant, settings: TenantSettings, user: AppUser, custome
 function assertOpen(tenant: Tenant | null): asserts tenant is Tenant {
   if (!tenant) throw new AppError(404, 'not_found', 'No laundry with that code');
   const settings = parseSettings(tenant.settings);
+  enterShop(settings.currency);
   if (!settings.customerApp.enabled || subscriptionInfo(tenant).state === 'SUSPENDED') {
     throw new AppError(404, 'not_found', 'No laundry with that code');
   }
@@ -85,7 +89,7 @@ export function assertWritable(m: Member) {
  * creating the customer if the shop doesn't know them yet. Existing shop
  * customers keep their wallet, packages and history.
  */
-export async function joinShop(prisma: PrismaClient, user: AppUser, tenant: Tenant): Promise<{ customer: Customer; isNew: boolean }> {
+export async function joinShop(prisma: PrismaClient, user: AppUser, tenant: Tenant, fromMarket = false): Promise<{ customer: Customer; isNew: boolean }> {
   const db = scopedDb(prisma, tenant.id);
   const existing = await db.customer.findFirst({ where: { mobile: user.phone } });
   if (existing) {
@@ -94,7 +98,7 @@ export async function joinShop(prisma: PrismaClient, user: AppUser, tenant: Tena
     return { customer, isNew: false };
   }
   const customer = await db.customer.create({
-    data: { tenantId: tenant.id, name: user.name || formatMobile(user.phone), mobile: user.phone, appUserId: user.id, notes: 'Joined through the customer app' },
+    data: { tenantId: tenant.id, name: user.name || formatMobile(user.phone), mobile: user.phone, appUserId: user.id, fromMarket, notes: 'Joined through the customer app' },
   });
   return { customer, isNew: true };
 }
@@ -108,10 +112,15 @@ export interface AppLine {
   note?: string | null;
 }
 
+/** The shop offers the code's discount itself; customers can give none of their own. */
+const codeCtx = (ctx: Ctx, code: CodeResult | null): Ctx => (code?.ok ? { ...ctx, perms: { ...ctx.perms, maxDiscountPercent: 100 } } : ctx);
+
 export interface QuoteInput {
   lines: AppLine[];
   express: boolean;
   handover: Handover;
+  /** Promo code, or a friend's referral code. */
+  code?: string | null;
 }
 
 /**
@@ -150,6 +159,7 @@ export interface Quote {
   fee: number;
   /** Slowest service on the order, for the earliest possible delivery. */
   turnaroundHours: number;
+  code: CodeResult | null;
 }
 
 export async function quote(m: Member, q: QuoteInput, notes?: string | null): Promise<Quote> {
@@ -158,21 +168,23 @@ export async function quote(m: Member, q: QuoteInput, notes?: string | null): Pr
   const items = await toOrderLines(m.db, m.customer.id, q.lines);
   const base: OrderInput = { customerId: m.customer.id, express: q.express, items, notes: notes?.trim() || null };
   try {
-    // The fee depends on the order's value, so price it once without, then with the fee.
+    // The code and the fee depend on the order's value, so price it once without, then with them.
     const before = await priceOrder(m.db, m.ctx, { ...base, serviceCharge: 0 });
+    const code = q.code?.trim() ? await checkCode(m.db, m.ctx, m.customer.id, q.code, before.totals.discountBase) : null;
     const fee = driverFee(a, q.handover, before.totals.netAmount);
-    const input = { ...base, serviceCharge: fee };
-    const priced = fee > 0 ? await priceOrder(m.db, m.ctx, input) : before;
+    const input: OrderInput = { ...base, serviceCharge: fee, ...(code?.ok ? { orderDiscountType: code.type, orderDiscountValue: code.value } : {}) };
+    const priced = fee > 0 || code?.ok ? await priceOrder(m.db, codeCtx(m.ctx, code), input) : before;
     const turnaroundHours = Math.max(0, ...priced.lines.map((l) => l.turnaround));
-    return { input, priced, fee, turnaroundHours };
+    return { input, priced, fee, turnaroundHours, code };
   } catch (e) {
     if (e instanceof AppError && e.statusCode < 500) throw new AppError(400, 'invalid_order', e.message);
     throw e;
   }
 }
 
-/** The app's PricedOrder (fils), for the live total at checkout. */
+/** The app's PricedOrder (minor units of the shop's currency), for the live total at checkout. */
 export async function pricedDto(m: Member, q: Quote, handover: Handover) {
+  const minor = minorUnits(m.settings.currency);
   const items = await m.db.itemType.findMany({ where: { id: { in: q.priced.lines.map((l) => l.input.itemTypeId) } }, select: { id: true, imageKey: true, nameAr: true } });
   const byId = new Map(items.map((i) => [i.id, i]));
   const t = q.priced.totals;
@@ -183,23 +195,24 @@ export async function pricedDto(m: Member, q: Quote, handover: Handover) {
       icon: appIcon(byId.get(l.input.itemTypeId)?.imageKey),
       service: l.input.serviceTypeId,
       quantity: l.input.quantity,
-      unitPrice: toFils(l.unitPrice),
+      unitPrice: minor(l.unitPrice),
       coveredByPackage: l.coveredByPackage ? l.input.quantity : 0,
       packageUse: l.input.customerPackageId ? [{ packageId: l.input.customerPackageId, count: l.input.quantity }] : [],
-      lineTotal: toFils(l.net),
+      lineTotal: minor(l.net),
       ...(l.input.notes ? { note: l.input.notes } : {}),
     })),
     totals: {
-      subtotal: toFils(t.subtotal) - toFils(t.lineDiscountTotal),
-      expressFee: toFils(t.expressSurcharge),
-      driverFee: toFils(t.serviceCharge),
-      discount: toFils(t.discountTotal),
-      taxable: toFils(t.netAmount),
-      vat: toFils(t.vatAmount),
-      total: toFils(t.total),
+      subtotal: minor(t.subtotal) - minor(t.lineDiscountTotal),
+      expressFee: minor(t.expressSurcharge),
+      driverFee: minor(t.serviceCharge),
+      discount: minor(t.discountTotal),
+      taxable: minor(t.netAmount),
+      vat: minor(t.vatAmount),
+      total: minor(t.total),
     },
     vatBps: Math.round(m.settings.vatRate * 100),
     express: q.input.express,
+    ...(q.code ? { code: q.code.ok ? { code: q.code.code, ok: true } : { code: q.code.code, ok: false, reason: q.code.reason, ...(q.code.minOrder ? { minOrder: minor(q.code.minOrder) } : {}) } } : {}),
     handover: { inbound: handover.inbound === 'PICKUP' ? 'pickup' : 'dropoff', outbound: handover.outbound === 'DELIVERY' ? 'delivery' : 'collect' },
   };
 }
@@ -214,11 +227,23 @@ export interface PlaceInput extends QuoteInput {
   paymentMethod: 'wallet' | 'card_counter' | 'cash_counter' | 'benefitpay';
   idempotencyKey: string;
   expectedTotal?: number | null;
+  /** Set when a repeat order places it. */
+  repeatOrderId?: string;
 }
 
 const PAY_IN: Record<string, 'WALLET' | 'CARD' | 'CASH'> = { wallet: 'WALLET', card_counter: 'CARD', cash_counter: 'CASH' };
 const REF_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newRef = () => `A-${Array.from({ length: 6 }, () => REF_CHARS[crypto.randomInt(REF_CHARS.length)]).join('')}`;
+
+const CODE_TEXT: Record<CodeProblem, string> = {
+  unknown: 'We don’t know that code',
+  ended: 'That code has ended',
+  used: 'You have already used that code',
+  min_order: 'Your order is too small for that code',
+  first_only: 'That code is for a first order',
+  own: 'That is your own code. Give it to a friend',
+};
+const codeError = (r: CodeProblem) => new AppError(409, 'code_invalid', CODE_TEXT[r]);
 
 /**
  * Save an app order. It is a pre-order (DRAFT, no invoice number) until the
@@ -236,6 +261,7 @@ export async function placeOrder(m: Member, input: PlaceInput) {
   if (!method || !allowed[method]) throw new AppError(400, 'invalid_order', 'This laundry does not accept that payment method in the app');
 
   const q = await quote(m, input, input.notes);
+  if (q.code && !q.code.ok) throw codeError(q.code.reason);
   const now = new Date();
   const h = input.handover;
 
@@ -279,7 +305,8 @@ export async function placeOrder(m: Member, input: PlaceInput) {
   }
 
   const total = q.priced.totals.total;
-  if (input.expectedTotal !== undefined && input.expectedTotal !== null && input.expectedTotal !== toFils(total)) {
+  // The app sends the total it showed, in minor units of the shop's currency.
+  if (input.expectedTotal !== undefined && input.expectedTotal !== null && input.expectedTotal !== minorUnits(m.settings.currency)(total)) {
     throw new AppError(409, 'price_changed', 'The price changed since you reviewed it');
   }
   if (method === 'WALLET' && toFils(num(m.customer.walletPaid)) + toFils(num(m.customer.walletBonus)) < toFils(total)) {
@@ -287,7 +314,14 @@ export async function placeOrder(m: Member, input: PlaceInput) {
   }
 
   return m.db.$transaction(async (tx) => {
-    const draft = await createOrder(tx, m.ctx, q.input, { park: true });
+    if (q.code?.ok) {
+      // Two orders at once must not both use a one-time code (or its last use).
+      await lockCustomer(tx, m.ctx, m.customer.id);
+      if (q.code.promoCodeId) await tx.$executeRaw`SELECT id FROM "PromoCode" WHERE id = ${q.code.promoCodeId} FOR UPDATE`;
+      const again = await checkCode(tx, m.ctx, m.customer.id, q.code.code, q.priced.totals.discountBase);
+      if (!again.ok) throw codeError(again.reason);
+    }
+    const draft = await createOrder(tx, codeCtx(m.ctx, q.code), q.input, { park: true });
     for (let attempt = 0; ; attempt++) {
       try {
         await tx.order.update({
@@ -305,6 +339,8 @@ export async function placeOrder(m: Member, input: PlaceInput) {
             appPaymentMethod: method,
             appIdempotencyKey: input.idempotencyKey,
             createdByName: 'Customer app',
+            repeatOrderId: input.repeatOrderId ?? null,
+            ...(q.code?.ok ? { promoCode: q.code.code, promoCodeId: q.code.promoCodeId, referrerId: q.code.referrerId } : {}),
           },
         });
         break;
@@ -424,7 +460,7 @@ export async function deleteAddress(m: Member, id: string) {
 // ───────────────────────────── Account ─────────────────────────────
 
 /**
- * Delete the customer's app account: sessions, saved addresses and the link to
+ * Delete the customer's app account: sessions, saved addresses, reviews and the link to
  * every shop. The shops keep their own customer record, orders and tax
  * invoices (they are the shop's books), and the wallet stays usable at the counter.
  */
@@ -440,7 +476,9 @@ export async function deleteAccount(prisma: PrismaClient, user: AppUser) {
   if (open > 0) throw new AppError(409, 'active_orders', 'You still have orders in progress. Collect them before deleting your account.');
   await prisma.$transaction([
     prisma.customerAddress.deleteMany({ where: { customerId: { in: ids } } }),
-    prisma.customer.updateMany({ where: { id: { in: ids } }, data: { appUserId: null } }),
+    prisma.review.deleteMany({ where: { customerId: { in: ids } } }),
+    prisma.repeatOrder.deleteMany({ where: { customerId: { in: ids } } }),
+    prisma.customer.updateMany({ where: { id: { in: ids } }, data: { appUserId: null, referralCode: null } }),
     prisma.appUser.delete({ where: { id: user.id } }),
   ]);
 }

@@ -1,15 +1,20 @@
-import type { CustomerAddress, CustomerPackage, Order, OrderEvent, OrderItem, Payment, Prisma, Tenant, WalletTransaction } from '@prisma/client';
+import type { CustomerAddress, CustomerPackage, Order, OrderEvent, OrderIssue, OrderItem, Payment, Prisma, Tenant, WalletTransaction } from '@prisma/client';
 import {
   DEFAULT_WORKING_HOURS,
+  ESCALATE_AFTER_MS,
+  ISSUE_DAYS,
   WEEKDAYS,
+  currencyInfo,
   parseSettings,
   toFils,
   waitingOutside,
   type AppSlot,
+  type CurrencyCode,
   type CustomerAppSettings,
   type WorkingHours,
 } from '@laundry/shared';
 import { num } from '../lib/prisma';
+import { deliveryCode } from './growth.service';
 import type { TenantDb, TenantTx } from '../lib/tenant-db';
 
 /**
@@ -21,7 +26,7 @@ export interface Text {
   en: string;
   ar: string;
 }
-const text = (en: string, ar?: string | null): Text => ({ en, ar: ar?.trim() || en });
+export const text = (en: string, ar?: string | null): Text => ({ en, ar: ar?.trim() || en });
 
 /** Illustrations the app ships with (GarmentIconKey in laundry-customer-app); anything else shows as the generic hanger. */
 const APP_ICONS = new Set([
@@ -46,12 +51,24 @@ export function appIcon(imageKey: string | null | undefined): string {
   return imageKey && APP_ICONS.has(imageKey) ? imageKey : 'other';
 }
 
-const CURRENCY = { code: 'BHD', decimals: 3, symbol: { en: 'BHD', ar: 'د.ب' } } as const;
-export const fils = (v: unknown) => toFils(num(v as never));
+/**
+ * The app's money is an integer number of the currency's minor unit: fils for the dinars and the
+ * Omani rial (3 decimals), halalas, fils or dirhams for SAR, AED and QAR (2 decimals). `minorUnits`
+ * converts a stored amount for one shop's currency; for BHD it is the same as thousandths.
+ */
+export function minorUnits(currency: CurrencyCode): (v: unknown) => number {
+  const factor = 10 ** currencyInfo(currency).decimals;
+  return (v) => Math.round(num(v as never) * factor);
+}
+/** The currency as the app describes it (code, decimals, symbol in English and Arabic). */
+export function currencyDto(currency: CurrencyCode) {
+  const c = currencyInfo(currency);
+  return { code: c.code, decimals: c.decimals, symbol: c.symbol };
+}
 
 // ───────────────────────────── Laundry ─────────────────────────────
 
-function workingHoursOf(t: Pick<Tenant, 'workingHours'>): WorkingHours {
+export function workingHoursOf(t: Pick<Tenant, 'workingHours'>): WorkingHours {
   const wh = t.workingHours as unknown as WorkingHours;
   return wh && typeof wh === 'object' && 'sun' in wh ? wh : DEFAULT_WORKING_HOURS;
 }
@@ -74,7 +91,7 @@ function hoursText(wh: WorkingHours): Text {
   return { en: fmt(DAY_EN, 'closed'), ar: fmt(DAY_AR, 'مغلق') };
 }
 
-function openingHours(wh: WorkingHours) {
+export function openingHours(wh: WorkingHours, currency: CurrencyCode) {
   const rules: { days: number[]; open: string; close: string }[] = [];
   WEEKDAYS.forEach((d, i) => {
     const day = wh[d];
@@ -83,7 +100,7 @@ function openingHours(wh: WorkingHours) {
     if (same) same.days.push(i);
     else rules.push({ days: [i], open: day.open, close: day.close });
   });
-  return { timeZone: 'Asia/Bahrain', rules };
+  return { timeZone: currencyInfo(currency).country.timeZone, rules };
 }
 
 const slotOut = (s: AppSlot) => ({ id: s.id, label: text(s.label, s.labelAr), startHour: s.startHour, endHour: s.endHour });
@@ -97,6 +114,7 @@ const categoryId = (c: string | null) => (c?.trim() ? c.trim() : 'Other');
 
 export async function laundryDto(db: TenantDb | TenantTx, t: Tenant) {
   const settings = parseSettings(t.settings);
+  const minor = minorUnits(settings.currency);
   const a = settings.customerApp;
   const [items, services, prices] = await Promise.all([
     // Area-priced items (curtains, carpets) are measured at the counter, so they are not ordered in the app.
@@ -114,8 +132,8 @@ export async function laundryDto(db: TenantDb | TenantTx, t: Tenant) {
         category: categoryId(it.category),
         icon: appIcon(it.imageKey),
         ...(it.imageFileId ? { imageUrl: itemImagePath(t.id, it.id, it.imageFileId) } : {}),
-        prices: Object.fromEntries(own.map((p) => [p.serviceTypeId, fils(p.price)])),
-        expressPrices: Object.fromEntries(own.filter((p) => p.expressPrice !== null).map((p) => [p.serviceTypeId, fils(p.expressPrice)])),
+        prices: Object.fromEntries(own.map((p) => [p.serviceTypeId, minor(p.price)])),
+        expressPrices: Object.fromEntries(own.filter((p) => p.expressPrice !== null).map((p) => [p.serviceTypeId, minor(p.expressPrice)])),
       };
     })
     .filter((g) => Object.keys(g.prices).length > 0);
@@ -134,19 +152,22 @@ export async function laundryDto(db: TenantDb | TenantTx, t: Tenant) {
       address: text(t.address ?? ''),
       hours: hoursText(wh),
     },
-    hours: openingHours(wh),
+    hours: openingHours(wh, settings.currency),
     // Conservative: the slowest service, so the app never offers a delivery the shop can't make.
     turnaroundHours: Math.max(24, ...offered.map((s) => s.turnaroundHours)),
     legal: { crNumber: t.crNumber ?? '', vatNumber: t.vatNumber ?? '' },
-    currency: CURRENCY,
+    currency: currencyDto(settings.currency),
     vatBps: Math.round(settings.vatRate * 100),
     pricesIncludeVat: settings.pricesIncludeVat,
     express: {
       enabled: expressEnabled,
       surchargeBps: percent ? Math.round(settings.expressSurchargeValue * 100) : 0,
-      surchargeFixed: percent ? 0 : toFils(settings.expressSurchargeValue),
+      surchargeFixed: percent ? 0 : minor(settings.expressSurchargeValue),
       promiseHours: Math.max(1, ...offered.map((s) => s.expressTurnaroundHours)),
     },
+    // What the laundry promises: credit when it is late, and something for bringing a friend.
+    ...(a.lateCredit > 0 ? { lateCredit: minor(a.lateCredit) } : {}),
+    ...(a.referral.enabled ? { referral: { friend: minor(a.referral.friend), reward: minor(a.referral.reward), minOrder: minor(a.referral.minOrder) } } : {}),
     services: offered.map((s) => s.id),
     serviceNames: Object.fromEntries(offered.map((s) => [s.id, text(s.name, s.nameAr)])),
     garments,
@@ -155,10 +176,10 @@ export async function laundryDto(db: TenantDb | TenantTx, t: Tenant) {
       counter: a.counter,
       // Bringing an order out to the car is a way of collecting at the counter.
       curbside: a.counter && a.curbside,
-      pickup: { enabled: a.pickup.enabled, fee: toFils(a.pickup.fee) },
-      delivery: { enabled: a.delivery.enabled, fee: toFils(a.delivery.fee) },
-      ...(a.roundTripFee !== null ? { roundTripFee: toFils(a.roundTripFee) } : {}),
-      ...(a.freeAbove !== null ? { freeAbove: toFils(a.freeAbove) } : {}),
+      pickup: { enabled: a.pickup.enabled, fee: minor(a.pickup.fee) },
+      delivery: { enabled: a.delivery.enabled, fee: minor(a.delivery.fee) },
+      ...(a.roundTripFee !== null ? { roundTripFee: minor(a.roundTripFee) } : {}),
+      ...(a.freeAbove !== null ? { freeAbove: minor(a.freeAbove) } : {}),
       slots: a.slots.map(slotOut),
     },
   };
@@ -182,7 +203,8 @@ export function addressDto(a: CustomerAddress) {
 }
 
 /** Item-count packages, which pay for the garments they cover at checkout. */
-export function packageDto(p: CustomerPackage) {
+export function packageDto(p: CustomerPackage, currency: CurrencyCode) {
+  const minor = minorUnits(currency);
   return {
     id: p.id,
     name: text(p.name),
@@ -198,14 +220,15 @@ export function packageDto(p: CustomerPackage) {
  * Credit packages ("Pay BHD 20, get BHD 25"): what was paid and the bonus on top. Both are already
  * in the wallet balance; this says where the bonus came from, what's left of it and when it expires.
  */
-export function creditPackageDto(p: CustomerPackage, now = new Date()) {
+export function creditPackageDto(p: CustomerPackage, currency: CurrencyCode, now = new Date()) {
+  const minor = minorUnits(currency);
   const live = p.status === 'ACTIVE' && (!p.expiresAt || p.expiresAt > now);
   return {
     id: p.id,
     name: text(p.name),
-    paid: fils(p.pricePaid),
-    bonus: fils(p.bonusGranted),
-    bonusLeft: live ? fils(p.bonusRemaining) : 0,
+    paid: minor(p.pricePaid),
+    bonus: minor(p.bonusGranted),
+    bonusLeft: live ? minor(p.bonusRemaining) : 0,
     ...(p.expiresAt ? { expiresAt: p.expiresAt.toISOString() } : {}),
     boughtAt: p.createdAt.toISOString(),
   };
@@ -220,6 +243,9 @@ const TXN_TITLE: Record<string, Text> = {
   ADJUSTMENT: { en: 'Adjustment', ar: 'تعديل' },
   EXPIRY: { en: 'Bonus expired', ar: 'انتهاء الرصيد الإضافي' },
   TOPUP_VOID: { en: 'Top-up cancelled', ar: 'إلغاء شحن الرصيد' },
+  LATE_CREDIT: { en: 'Late order credit', ar: 'رصيد تعويض عن تأخير' },
+  REFERRAL: { en: 'Friend’s first order', ar: 'أول طلب لصديقك' },
+  GOODWILL: { en: 'Credit from the laundry', ar: 'رصيد من المغسلة' },
 };
 const METHOD_OUT: Record<string, string> = {
   CASH: 'cash_counter',
@@ -230,7 +256,8 @@ const METHOD_OUT: Record<string, string> = {
   PACKAGE: 'wallet',
 };
 
-export function transactionDto(t: WalletTransaction, payment: Pick<Payment, 'method'> | undefined, orderNo: number | null | undefined) {
+export function transactionDto(t: WalletTransaction, payment: Pick<Payment, 'method'> | undefined, orderNo: number | null | undefined, currency: CurrencyCode) {
+  const minor = minorUnits(currency);
   const base = TXN_TITLE[t.type] ?? TXN_TITLE.ADJUSTMENT;
   const suffix = orderNo ? ` #${orderNo}` : '';
   const bonusOnly = toFils(num(t.paidDelta)) === 0 && toFils(num(t.bonusDelta)) !== 0;
@@ -239,7 +266,7 @@ export function transactionDto(t: WalletTransaction, payment: Pick<Payment, 'met
     laundryId: t.tenantId,
     title: { en: `${base.en}${suffix}`, ar: `${base.ar}${suffix}` },
     at: t.createdAt.toISOString(),
-    amount: toFils(num(t.paidDelta)) + toFils(num(t.bonusDelta)),
+    amount: minor(t.paidDelta) + minor(t.bonusDelta),
     method: payment ? (METHOD_OUT[payment.method] ?? 'wallet') : bonusOnly ? 'promo' : 'wallet',
     ...(t.orderId ? { orderId: t.orderId } : {}),
   };
@@ -247,7 +274,7 @@ export function transactionDto(t: WalletTransaction, payment: Pick<Payment, 'met
 
 // ───────────────────────────── Orders ─────────────────────────────
 
-type OrderFull = Order & { items: OrderItem[]; events: Pick<OrderEvent, 'toStatus' | 'createdAt'>[] };
+type OrderFull = Order & { items: OrderItem[]; issues: OrderIssue[]; events: Pick<OrderEvent, 'toStatus' | 'createdAt'>[] };
 /** Item illustration and Arabic name by item type id (order lines keep only the name as sold). */
 export type ItemLook = Map<string, { imageKey: string | null; imageFileId: string | null; nameAr: string | null }>;
 
@@ -269,6 +296,8 @@ const HANDOVER_OUT: Record<string, string> = {
   AWAITING_DROPOFF: 'awaiting_dropoff',
   AWAITING_PICKUP: 'awaiting_pickup',
   PICKUP_EN_ROUTE: 'pickup_en_route',
+  // `collected` on the order tells newer apps the driver already has the clothes.
+  PICKED_UP: 'pickup_en_route',
 };
 
 /** The app's status: the handover step while it applies, otherwise the workshop status. */
@@ -291,7 +320,30 @@ const slotJson = (v: unknown) => {
   return s ? { date: s.date, slotId: s.slotId, label: s.label } : undefined;
 };
 
-export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind' | 'amount'>[], looks: ItemLook) {
+export function issueDto(i: OrderIssue, currency: CurrencyCode) {
+  return {
+    id: i.id,
+    kind: i.kind,
+    text: i.text,
+    at: i.createdAt.toISOString(),
+    ...(i.reply ? { reply: i.reply, repliedAt: i.repliedAt!.toISOString() } : {}),
+    ...(num(i.credit) > 0 ? { credit: minorUnits(currency)(i.credit) } : {}),
+    resolved: !!i.resolvedAt,
+    escalated: !!i.escalatedAt,
+    canEscalate: canEscalate(i),
+  };
+}
+
+/** Ghassla steps in once the laundry has had a day, or has closed a problem that isn't settled for the customer. */
+export const canEscalate = (i: Pick<OrderIssue, 'escalatedAt' | 'resolvedAt' | 'createdAt'>, now = Date.now()) =>
+  !i.escalatedAt && (!!i.resolvedAt || now - i.createdAt.getTime() > ESCALATE_AFTER_MS);
+
+/** Problems can be reported from the moment an order is placed until two weeks after it is handed back. */
+export const canReport = (o: Pick<Order, 'status' | 'deliveredAt'>, open: boolean, now = Date.now()) =>
+  !open && o.status !== 'CANCELLED' && (!o.deliveredAt || now - o.deliveredAt.getTime() < ISSUE_DAYS * 86400_000);
+
+export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind' | 'amount'>[], looks: ItemLook, secret: string, currency: CurrencyCode) {
+  const minor = minorUnits(currency);
   const firstAt = (to: string) => o.events.filter((e) => e.toStatus === to).sort((a, b) => +a.createdAt - +b.createdAt)[0]?.createdAt.toISOString();
   const timeline: Record<string, string> = {};
   if (o.source === 'APP') timeline[o.inbound === 'PICKUP' ? 'awaiting_pickup' : 'awaiting_dropoff'] = o.createdAt.toISOString();
@@ -311,7 +363,7 @@ export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind'
   const orderPayments = payments.filter((p) => p.kind === 'ORDER' && num(p.amount) > 0);
   const method = o.appPaymentMethod ?? orderPayments[0]?.method ?? 'CASH';
   const paid = o.paymentState === 'PAID' && toFils(num(o.total)) > 0;
-  const subtotal = o.items.reduce((s, it) => s + toFils(num(it.lineTotal)), 0);
+  const subtotal = o.items.reduce((s, it) => s + minor(it.lineTotal), 0);
   return {
     id: o.id,
     laundryId: o.tenantId,
@@ -320,7 +372,7 @@ export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind'
     status: appStatus(o),
     ...(o.expectedAt ? { readyBy: o.expectedAt.toISOString() } : {}),
     timeline,
-    currency: CURRENCY,
+    currency: currencyDto(currency),
     lines: o.items.map((it) => ({
       garmentId: it.itemTypeId ?? '',
       name: text(it.itemName, it.itemTypeId ? looks.get(it.itemTypeId)?.nameAr : null),
@@ -329,20 +381,20 @@ export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind'
       service: it.serviceTypeId ?? '',
       serviceName: text(it.serviceName),
       quantity: it.quantity,
-      unitPrice: fils(it.unitPrice),
+      unitPrice: minor(it.unitPrice),
       coveredByPackage: it.customerPackageId ? it.quantity : 0,
       packageUse: it.customerPackageId ? [{ packageId: it.customerPackageId, count: it.quantity }] : [],
-      lineTotal: fils(it.lineTotal),
+      lineTotal: minor(it.lineTotal),
       ...(it.notes ? { note: it.notes } : {}),
     })),
     totals: {
       subtotal,
-      expressFee: fils(o.expressSurcharge),
-      driverFee: fils(o.driverFee),
-      discount: fils(o.discountTotal),
-      taxable: fils(o.netAmount),
-      vat: fils(o.vatAmount),
-      total: fils(o.total),
+      expressFee: minor(o.expressSurcharge),
+      driverFee: minor(o.driverFee),
+      discount: minor(o.discountTotal),
+      taxable: minor(o.netAmount),
+      vat: minor(o.vatAmount),
+      total: minor(o.total),
     },
     vatBps: Math.round(num(o.vatRate) * 100),
     express: o.express,
@@ -357,6 +409,16 @@ export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind'
     },
     // What the shop scans: the receipt barcode once numbered, the app reference before that.
     pickupToken: o.orderNo !== null ? `O${o.orderNo}` : (o.appRef ?? ''),
+    ...(o.promoCode ? { promoCode: o.promoCode } : {}),
+    // Who is coming, and the code to read out when a delivery arrives.
+    ...(o.driverName && (o.handoverStatus === 'PICKUP_EN_ROUTE' || o.handoverStatus === 'OUT_FOR_DELIVERY') ? { driver: o.driverName.trim().split(/\s+/)[0] } : {}),
+    ...(o.handoverStatus === 'PICKED_UP' ? { collected: true } : {}),
+    ...(o.source === 'APP' && o.outbound === 'DELIVERY' && o.status === 'READY' ? { deliveryCode: deliveryCode(secret, o.id) } : {}),
+    ...(o.handedTo ? { handedTo: o.handedTo } : {}),
+    ...(num(o.lateCredit) > 0 ? { lateCredit: minor(o.lateCredit) } : {}),
+    ...(o.repeatOrderId ? { repeat: true } : {}),
+    issues: o.issues.map((i) => issueDto(i, currency)),
+    canReport: canReport(o, o.issues.some((i) => !i.resolvedAt)),
     // Only while the customer is still waiting with the order ready; staff stop seeing it at the same point.
     ...(waitingOutside(o) && o.curbsidePlate ? { arrival: { plate: o.curbsidePlate, at: o.curbsideAt!.toISOString() } } : {}),
   };
@@ -365,5 +427,6 @@ export function orderDto(o: OrderFull, payments: Pick<Payment, 'method' | 'kind'
 export const ORDER_INCLUDE = {
   items: { orderBy: { lineNo: 'asc' } },
   events: { where: { toStatus: { in: ['PICKUP_EN_ROUTE', 'IN_PROCESS', 'IRONING', 'OUT_FOR_DELIVERY'] } }, select: { toStatus: true, createdAt: true } },
+  issues: { orderBy: { createdAt: 'desc' } },
   payments: { select: { method: true, kind: true, amount: true } },
 } satisfies Prisma.OrderInclude;

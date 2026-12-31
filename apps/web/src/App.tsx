@@ -18,6 +18,8 @@ const AppOrdersPage = lazy(() => import('./pages/orders/AppOrdersPage'));
 const OrderDetailPage = lazy(() => import('./pages/orders/OrderDetailPage'));
 const ScanPage = lazy(() => import('./pages/orders/ScanPage'));
 const DeliveryPage = lazy(() => import('./pages/orders/DeliveryPage'));
+const DriversPage = lazy(() => import('./pages/orders/DriversPage'));
+const ProblemsPage = lazy(() => import('./pages/customers/ProblemsPage'));
 const CustomersPage = lazy(() => import('./pages/customers/CustomersPage'));
 const CustomerDetailPage = lazy(() => import('./pages/customers/CustomerDetailPage'));
 const ExpensesPage = lazy(() => import('./pages/finance/ExpensesPage'));
@@ -52,6 +54,8 @@ function TenantApp() {
           <Route path="/orders/:id" element={<Guard any={[['pos', 'view'], ['tracking', 'view'], ['delivery', 'view']]}><OrderDetailPage /></Guard>} />
           <Route path="/scan" element={<Guard perm={['tracking', 'view']}><ScanPage /></Guard>} />
           <Route path="/delivery" element={<Guard perm={['delivery', 'view']}><DeliveryPage /></Guard>} />
+          <Route path="/drivers" element={<Guard any={[['driving', 'view'], ['delivery', 'view']]}><DriversPage /></Guard>} />
+          <Route path="/problems" element={<Guard perm={['customers', 'view']}><ProblemsPage /></Guard>} />
           <Route path="/customers" element={<Guard perm={['customers', 'view']}><CustomersPage /></Guard>} />
           <Route path="/customers/:id" element={<Guard any={[['customers', 'view'], ['wallet', 'view']]}><CustomerDetailPage /></Guard>} />
           <Route path="/finance/expenses" element={<Guard perm={['expenses', 'view']}><ExpensesPage /></Guard>} />
@@ -62,7 +66,7 @@ function TenantApp() {
           <Route path="/staff/employees/:id" element={<Guard perm={['staff', 'view']}><EmployeeDetailPage /></Guard>} />
           <Route path="/staff/attendance" element={<Guard perm={['attendance', 'view']}><AttendancePage /></Guard>} />
           <Route path="/staff/payroll" element={<Guard perm={['payroll', 'view']}><PayrollPage /></Guard>} />
-          <Route path="/settings/*" element={<Guard any={[['settings', 'view'], ['catalog', 'view'], ['users', 'view'], ['audit', 'view']]}><SettingsPage /></Guard>} />
+          <Route path="/settings/*" element={<Guard any={[['settings', 'view'], ['finance_reports', 'view'], ['catalog', 'view'], ['users', 'view'], ['audit', 'view']]}><SettingsPage /></Guard>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

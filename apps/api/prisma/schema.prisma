@@ -54,6 +54,8 @@ model Tenant {
   name                      String
   /// Arabic shop name shown in the customer app
   nameAr                    String?
+  /// The owner asked, from the phone app, for the account to be closed. Ghassla does it after a call.
+  closeRequestedAt          DateTime?
   /// 6-character code customers type or scan to join this shop in the customer app
   customerCode              String?                   @unique
   logoFileId                String?
@@ -75,6 +77,10 @@ model Tenant {
   /// Owner-granted window during which Ghassla support may access tenant data
   supportAccessUntil        DateTime?
   adminNotes                String?
+  /// Ghassla's share of delivered app orders, % of their value before VAT and driver fees
+  commissionPercent         Decimal                   @default(0) @db.Decimal(5, 2)
+  /// MARKET: only customers who found the shop in the marketplace. APP: every app order
+  commissionOn              String                    @default("MARKET")
   orderSeq                  Int                       @default(1000)
   receiptSeq                Int                       @default(0)
   createdAt                 DateTime                  @default(now())
@@ -90,6 +96,13 @@ model Tenant {
   devices   Device[]
   sessions  Session[]
   files     FileObject[]
+  listing   MarketListing?
+  offers    Offer[]
+  reviews   Review[]
+  promos    PromoCode[]
+  issues    OrderIssue[]
+  repeats   RepeatOrder[]
+  feesPaid  FeePayment[]
 }
 
 // ───────────────────────────── Users & access ─────────────────────────────
@@ -98,7 +111,7 @@ model Role {
   id          String   @id @default(cuid())
   tenantId    String
   tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  /// OWNER | MANAGER | CASHIER | WORKER (or custom)
+  /// OWNER | MANAGER | CASHIER | WORKER | DRIVER (or custom)
   key         String
   name        String
   permissions Json     @default("{}")
@@ -111,28 +124,31 @@ model Role {
 }
 
 model User {
-  id           String    @id @default(cuid())
+  id           String               @id @default(cuid())
   /// null for Ghassla platform users (super admin)
   tenantId     String?
-  tenant       Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  isSuperAdmin Boolean   @default(false)
+  tenant       Tenant?              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  isSuperAdmin Boolean              @default(false)
   name         String
   username     String
-  email        String?   @unique
+  email        String?              @unique
   passwordHash String
   pinHash      String?
   roleId       String?
-  role         Role?     @relation(fields: [roleId], references: [id])
-  employeeId   String?   @unique
-  employee     Employee? @relation(fields: [employeeId], references: [id])
-  isActive     Boolean   @default(true)
-  failedLogins Int       @default(0)
+  role         Role?                @relation(fields: [roleId], references: [id])
+  employeeId   String?              @unique
+  employee     Employee?            @relation(fields: [employeeId], references: [id])
+  isActive     Boolean              @default(true)
+  failedLogins Int                  @default(0)
   lockedUntil  DateTime?
   lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  /// The user's own screen language ("en" or "ar"); unset follows the device they sign in on.
+  language     String?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
   sessions     Session[]
   resetTokens  PasswordResetToken[]
+  pushTokens   StaffPushToken[]
 
   @@unique([tenantId, username])
   @@index([tenantId])
@@ -161,6 +177,8 @@ model Session {
   tenant      Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   /// Super admin acting inside a tenant via owner-granted support access
   supportMode Boolean  @default(false)
+  /// Signed in from the phone app (bearer token): lasts until it expires instead of ending when idle
+  isApp       Boolean  @default(false)
   ip          String?
   userAgent   String?
   createdAt   DateTime @default(now())
@@ -325,12 +343,20 @@ model Customer {
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
-  orders     Order[]
-  addresses  CustomerAddress[]
-  walletTxns WalletTransaction[]
-  packages   CustomerPackage[]
-  payments   Payment[]
+  orders       Order[]
+  addresses    CustomerAddress[]
+  walletTxns   WalletTransaction[]
+  packages     CustomerPackage[]
+  payments     Payment[]
+  review       Review?
+  repeats      RepeatOrder[]
+  issues       OrderIssue[]
+  /// Found the laundry in the marketplace (rather than bringing its code)
+  fromMarket   Boolean             @default(false)
+  /// Their own code to give to friends, made the first time they ask for it
+  referralCode String?
 
+  @@unique([tenantId, referralCode])
   @@unique([tenantId, mobile])
   @@index([tenantId, name])
   @@index([appUserId])
@@ -346,6 +372,12 @@ enum WalletTxnType {
   EXPIRY
   /// A balance top-up cancelled by a manager (reverses the credit)
   TOPUP_VOID
+  /// Bonus credit because an order was late
+  LATE_CREDIT
+  /// Bonus credit for a friend's first order
+  REFERRAL
+  /// Bonus credit to put a reported problem right
+  GOODWILL
 }
 
 model WalletTransaction {
@@ -490,6 +522,8 @@ enum HandoverStatus {
   /// App order waiting for a driver to collect it
   AWAITING_PICKUP
   PICKUP_EN_ROUTE
+  /// The driver has the clothes; the shop hasn't counted them in yet
+  PICKED_UP
   /// Ready order on its way to the customer
   OUT_FOR_DELIVERY
 }
@@ -561,11 +595,37 @@ model Order {
   /// "I'm outside": the car number a customer gave from the app while waiting outside for a ready order, and when
   curbsidePlate      String?
   curbsideAt         DateTime?
+  // ── Drivers ──
+  /// Who drives the current leg (pickup, then delivery)
+  driverId           String?
+  driverName         String?
+  /// Visits where nobody was home
+  driverTries        Int             @default(0)
+  /// Who took the order at the door, and whether they gave the customer's delivery code
+  handedTo           String?
+  handedVerified     Boolean         @default(false)
+  // ── On-time promise ──
+  /// The ready time given when the order was received; later edits of expectedAt don't move it
+  promisedAt         DateTime?
+  /// Set once: when a collected order became ready, or a delivered one arrived
+  late               Boolean?
+  /// Wallet credit given because it was late
+  lateCredit         Decimal         @default(0) @db.Decimal(12, 3)
+  // ── Codes and fees ──
+  /// Promo or referral code as typed; its discount is the order discount
+  promoCode          String?
+  promoCodeId        String?
+  /// The customer whose referral code was used
+  referrerId         String?
+  /// Ghassla's fee, fixed when the order is delivered
+  commission         Decimal         @default(0) @db.Decimal(12, 3)
+  repeatOrderId      String?
 
   items    OrderItem[]
   pieces   OrderPiece[]
   payments Payment[]
   events   OrderEvent[]
+  issues   OrderIssue[]
 
   @@unique([tenantId, orderNo])
   @@unique([tenantId, appRef])
@@ -574,6 +634,7 @@ model Order {
   @@index([tenantId, source, status])
   @@index([tenantId, businessDate])
   @@index([tenantId, customerId])
+  @@index([promoCodeId])
 }
 
 model OrderItem {
@@ -606,6 +667,9 @@ model OrderItem {
   damagePhotoIds     String[]      @default([])
   customerPackageId  String?
   pieces             OrderPiece[]
+
+  /// Loading an order's lines (`include: { items }` filters on orderId alone).
+  @@index([orderId])
 }
 
 model OrderPiece {
@@ -624,6 +688,8 @@ model OrderPiece {
 
   @@unique([orderId, pieceNo])
   @@index([tenantId])
+  /// Loading a line's pieces (`include: { pieces }` on an order item).
+  @@index([orderItemId])
 }
 
 model OrderEvent {
@@ -711,6 +777,8 @@ model Payment {
   @@index([tenantId, businessDate])
   @@index([tenantId, orderId])
   @@index([tenantId, customerId])
+  /// An order's payments (`include: { payments }` filters on orderId alone, which the index above can't serve).
+  @@index([orderId])
 }
 
 model CashClosing {
@@ -1046,4 +1114,179 @@ model CustomerAddress {
   updatedAt  DateTime @updatedAt
 
   @@index([tenantId, customerId])
+}
+
+// ───────────────────────────── Marketplace ─────────────────────────────
+
+/// A laundry's page in the Ghassla marketplace. The owner edits `draft`; customers only ever see `live`,
+/// which is the copy Ghassla approved.
+model MarketListing {
+  id             String    @id @default(cuid())
+  tenantId       String    @unique
+  tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// The owner wants to be listed
+  enabled        Boolean   @default(false)
+  draft          Json      @default("{}")
+  live           Json?
+  /// Set while `draft` waits for approval
+  submittedAt    DateTime?
+  reviewedAt     DateTime?
+  reviewedByName String?
+  /// Why Ghassla sent it back or took it down
+  rejectReason   String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+/// Something a laundry advertises on its page. Shown only: staff apply it when they price the order.
+model Offer {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  title     String
+  titleAr   String   @default("")
+  details   String   @default("")
+  detailsAr String   @default("")
+  /// Bahrain dates, YYYY-MM-DD, both inclusive
+  startsOn  String?
+  endsOn    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+/// A customer's rating of a laundry: one per customer, only after an order was handed back to them.
+model Review {
+  id         String    @id @default(cuid())
+  tenantId   String
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerId String    @unique
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  rating     Int
+  comment    String    @default("")
+  reply      String?
+  repliedAt  DateTime?
+  /// Hidden by Ghassla (never by the laundry)
+  hidden     Boolean   @default(false)
+  /// App accounts that reported it
+  reportedBy String[]  @default([])
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([tenantId, createdAt])
+}
+
+/// An owner who asked for an account from the app while public signup is closed.
+model SignupRequest {
+  id        String    @id @default(cuid())
+  shopName  String
+  ownerName String
+  /// digits incl. country code; verified with a one-time code
+  phone     String    @unique
+  /// BH, SA, AE, KW, QA or OM
+  country   String    @default("BH")
+  area      String?
+  handledAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+/// A code customers type at checkout for a discount the laundry pays for. Each customer can use it once.
+model PromoCode {
+  id             String       @id @default(cuid())
+  tenantId       String
+  tenant         Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// Upper-case letters and digits
+  code           String
+  kind           DiscountType
+  value          Decimal      @db.Decimal(12, 3)
+  /// Highest discount of a PERCENT code
+  maxDiscount    Decimal?     @db.Decimal(12, 3)
+  minOrder       Decimal      @default(0) @db.Decimal(12, 3)
+  firstOrderOnly Boolean      @default(false)
+  maxUses        Int?
+  endsOn         String?
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([tenantId, code])
+}
+
+/// A customer's problem with an order. The laundry answers; the customer can ask Ghassla to step in.
+model OrderIssue {
+  id          String    @id @default(cuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orderId     String
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customerId  String
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// LATE | MISSING | DAMAGED | NOT_CLEAN | PRICE | OTHER
+  kind        String
+  text        String    @default("")
+  reply       String?
+  repliedAt   DateTime?
+  repliedBy   String?
+  credit      Decimal   @default(0) @db.Decimal(12, 3)
+  resolvedAt  DateTime?
+  escalatedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([tenantId, resolvedAt])
+  @@index([orderId])
+}
+
+/// An app order placed again by itself every one, two or four weeks.
+model RepeatOrder {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  everyDays  Int
+  /// Next pickup day, YYYY-MM-DD (Bahrain)
+  nextOn     String
+  /// What to order: lines, express, handover, addressId, slots, notes, paymentMethod
+  body       Json
+  /// Why the last one could not be placed
+  problem    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([nextOn])
+  @@index([tenantId, customerId])
+}
+
+/// A month of Ghassla fees marked as paid by the platform admin.
+model FeePayment {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// YYYY-MM
+  month     String
+  amount    Decimal  @db.Decimal(12, 3)
+  byName    String
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, month])
+}
+
+/// A staff member's phone that gets shop alerts (new orders, customers outside, problems, stops).
+model StaffPushToken {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  platform  String
+  lang      String   @default("en")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([userId])
 }

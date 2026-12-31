@@ -5,6 +5,7 @@ import { buildApp } from './app';
 import { loadConfig } from './config';
 import { scheduleJobs } from './jobs';
 import { createPrisma } from './lib/prisma';
+import { DEMO_PUBLIC_PASSWORD_WARNING, demoShopUsesPublicPassword } from './seed/demo';
 import { ensurePlans, ensureSuperAdmin } from './seed/tenant-setup';
 
 async function main() {
@@ -15,7 +16,8 @@ async function main() {
   await ensurePlans(prisma);
   await ensureSuperAdmin(prisma, config.superAdminEmail, config.superAdminPassword);
   const app = await buildApp(prisma, config);
-  const timer = scheduleJobs(prisma, app.log);
+  if (config.isProduction && (await demoShopUsesPublicPassword(prisma))) app.log.warn(DEMO_PUBLIC_PASSWORD_WARNING);
+  const timer = scheduleJobs(app);
   const close = async () => {
     clearInterval(timer);
     await app.close();

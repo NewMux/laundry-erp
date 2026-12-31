@@ -9,8 +9,9 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import type { AppConfig } from './config';
 import { loadAuth, requireTenant, scopedDb } from './lib/context';
 import { CSP_DIRECTIVES } from './lib/csp';
-import { AppError } from './lib/errors';
+import { AppError, localizeError } from './lib/errors';
 import { pgRateLimitStore } from './lib/rate-limit-store';
+import { requestContext, requestCurrency, requestLang } from './lib/request-context';
 import { createStorage, type FileStorage } from './lib/storage';
 import type { TenantDb } from './lib/tenant-db';
 import { closePdf } from './pdf/render';
@@ -35,7 +36,12 @@ import filesRoutes from './modules/files.routes';
 import exportRoutes from './modules/export.routes';
 import auditRoutes from './modules/audit.routes';
 import cronRoutes from './modules/cron.routes';
+import businessAppRoutes from './modules/business-app.routes';
 import customerAppRoutes from './modules/customer-app.routes';
+import marketplaceRoutes from './modules/marketplace.routes';
+import deliveriesRoutes from './modules/deliveries.routes';
+import growthRoutes from './modules/growth.routes';
+import publicPageRoutes from './modules/public-page.routes';
 import { sendOrderNotices } from './modules/order-notices';
 
 declare module 'fastify' {
@@ -50,7 +56,7 @@ declare module 'fastify' {
 }
 
 /** Mutations still allowed while a tenant is read-only (expired subscription). */
-const READ_ONLY_ALLOW = [/^\/api\/auth\//];
+const READ_ONLY_ALLOW = [/^\/api\/auth\//, /^\/api\/v1\/business\/auth\//];
 
 /** Public pages linked from the customer app and the app stores; static files in apps/web/public. */
 const LEGAL_PAGES = new Set(['privacy', 'terms', 'support']);
@@ -148,27 +154,29 @@ export async function buildApp(prisma: PrismaClient, config: AppConfig): Promise
     }
   });
 
+  // The shop's currency and the language of messages, for code that has no request at hand (zMoney,
+  // validation messages). Set in the last hook before the handler, once the body is parsed, so it
+  // carries through the handler.
+  app.addHook('preHandler', (req, _reply, done) => {
+    requestContext.run({ currency: requestCurrency(req), lang: requestLang(req) }, () => done());
+  });
+
   app.setErrorHandler((err, req, reply) => {
-    if (err instanceof AppError) {
-      return reply.status(err.statusCode).send({ error: { code: err.code, message: err.message, details: err.details } });
-    }
+    // Messages are in the language the staff app asked for (X-Lang); codes never change.
+    const lang = requestLang(req);
+    const currency = requestCurrency(req);
+    const fail = (status: number, code: string, message: string, extra: { details?: unknown; text?: AppError['text'] } = {}) =>
+      reply.status(status).send({ error: { code, message: localizeError(lang, currency, code, message, extra.text), details: extra.details } });
+    if (err instanceof AppError) return fail(err.statusCode, err.code, err.message, { details: err.details, text: err.text });
     if (err instanceof Prisma.PrismaClientKnownRequestError) {
-      if (err.code === 'P2002') {
-        return reply.status(409).send({ error: { code: 'DUPLICATE', message: 'A record with the same value already exists' } });
-      }
-      if (err.code === 'P2025') {
-        return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Record not found' } });
-      }
+      if (err.code === 'P2002') return fail(409, 'DUPLICATE', 'A record with the same value already exists');
+      if (err.code === 'P2025') return fail(404, 'NOT_FOUND', 'Record not found');
     }
     const e = err as { statusCode?: number; code?: string; message?: string };
-    if (e.statusCode === 429) {
-      return reply.status(429).send({ error: { code: 'RATE_LIMITED', message: 'Too many attempts. Please wait a minute and try again.' } });
-    }
-    if (e.statusCode && e.statusCode < 500) {
-      return reply.status(e.statusCode).send({ error: { code: e.code ?? 'BAD_REQUEST', message: e.message } });
-    }
+    if (e.statusCode === 429) return fail(429, 'RATE_LIMITED', 'Too many attempts. Please wait a minute and try again.');
+    if (e.statusCode && e.statusCode < 500) return fail(e.statusCode, e.code ?? 'BAD_REQUEST', e.message ?? 'Bad request');
     req.log.error(err);
-    return reply.status(500).send({ error: { code: 'INTERNAL', message: 'Something went wrong. Please try again.' } });
+    return fail(500, 'INTERNAL', 'Something went wrong. Please try again.');
   });
 
   app.get('/api/health', async () => {
@@ -196,7 +204,12 @@ export async function buildApp(prisma: PrismaClient, config: AppConfig): Promise
   await app.register(exportRoutes, { prefix: '/api/export' });
   await app.register(auditRoutes, { prefix: '/api/audit' });
   await app.register(cronRoutes, { prefix: '/api/cron' });
+  await app.register(marketplaceRoutes, { prefix: '/api/marketplace' });
+  await app.register(deliveriesRoutes, { prefix: '/api/deliveries' });
+  await app.register(growthRoutes, { prefix: '/api/growth' });
   await app.register(customerAppRoutes, { prefix: '/api/v1' });
+  await app.register(businessAppRoutes, { prefix: '/api/v1/business' });
+  await app.register(publicPageRoutes, { prefix: '/l' });
 
   // Serve the built web app (single-page app) when available: Docker only. On
   // Vercel the "web" service serves it, and @fastify/static is never loaded

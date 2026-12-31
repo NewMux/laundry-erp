@@ -1,5 +1,6 @@
 import type { FastifyInstance, InjectOptions } from 'fastify';
 import type { PrismaClient } from '@prisma/client';
+import type { CurrencyCode, DocLanguage } from '@laundry/shared';
 import { buildApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { createPrisma } from '../src/lib/prisma';
@@ -25,13 +26,15 @@ let counter = 0;
 export const uniq = (p: string) => `${p}${Date.now().toString(36)}${(counter++).toString(36)}`;
 
 /** Create a shop with one user per role. Passwords "password123", PINs 1111..4444. */
-export async function createShop(prisma: PrismaClient, opts: { slug?: string; planCode?: string } = {}) {
+export async function createShop(prisma: PrismaClient, opts: { slug?: string; planCode?: string; currency?: CurrencyCode; documentLanguage?: DocLanguage } = {}) {
   const slug = opts.slug ?? uniq('shop');
   const { tenant, roles } = await createTenant(prisma, {
     slug,
     name: `Shop ${slug}`,
     vatNumber: '220000000000001',
     planCode: opts.planCode ?? 'business',
+    currency: opts.currency,
+    documentLanguage: opts.documentLanguage,
     owner: { name: 'Owner', username: 'owner', email: `owner@${slug}.test`, password: 'password123', pin: '1111' },
   });
   const db = tenantDb(prisma, tenant.id);
@@ -49,6 +52,8 @@ export async function createShop(prisma: PrismaClient, opts: { slug?: string; pl
 
 export class Client {
   cookies: Record<string, string> = {};
+  /** Sent with every request, e.g. { 'x-lang': 'ar' } for Arabic messages. */
+  headers: Record<string, string> = {};
   constructor(private app: FastifyInstance) {}
 
   async req(method: InjectOptions['method'], url: string, body?: unknown) {
@@ -56,7 +61,7 @@ export class Client {
       method,
       url,
       payload: body === undefined ? undefined : (body as object),
-      headers: { cookie: Object.entries(this.cookies).map(([k, v]) => `${k}=${v}`).join('; ') },
+      headers: { ...this.headers, cookie: Object.entries(this.cookies).map(([k, v]) => `${k}=${v}`).join('; ') },
     });
     for (const c of res.cookies) {
       if (c.value === '' || (c.expires && new Date(c.expires) < new Date())) delete this.cookies[c.name];

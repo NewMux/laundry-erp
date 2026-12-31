@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Ghassla · LinkedIn introduction</title>
+<style>
+  /* The look of the investor deck: Inter Display headlines, warm off-white, Ghassla blue, navy. 1080 × 1350 (4:5). */
+  :root {
+    --bg: #F8F7F4;
+    --ink: #17191B;
+    --body: #53585D;
+    --muted: #64686C;
+    --label: #6C7075;
+    --rule: #D7D7D3;
+    --blue: #2266BA;
+    --blue-slide: #205DB9;
+    --navy: #171D27;
+    --panel: #E6E9EE;
+    --check: #1E8A55;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #3a3a3a; font-family: Inter, sans-serif; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+  /* LinkedIn and Instagram variants of the same slides (render.mjs sets body.ig for the carousel) */
+  .ig-only { display: none !important; }
+  body.ig .ig-only { display: inline !important; }
+  .li-only { display: inline !important; }
+  body.ig .li-only { display: none !important; }
+  .slide { position: relative; width: 1080px; height: 1350px; overflow: hidden; background: var(--bg); color: var(--ink); margin: 0 auto 48px; }
+  .slide.blue { background: var(--blue-slide); color: #fff; }
+  .slide.navy { background: var(--navy); color: #fff; }
+
+  .top { position: absolute; left: 72px; right: 72px; top: 0; height: 122px; display: flex; align-items: center; gap: 30px; border-bottom: 1px solid var(--rule); }
+  .blue .top, .navy .top { border-bottom-color: rgba(255, 255, 255, 0.22); }
+  .top .logo { height: 31px; display: block; }
+  .top .kicker { font: 600 15px/1 Inter; letter-spacing: 0.09em; text-transform: uppercase; }
+  .top .right { margin-left: auto; font: 500 14px/1 Inter; letter-spacing: 0.13em; color: var(--label); }
+  .blue .top .right, .navy .top .right { color: rgba(255, 255, 255, 0.66); }
+
+  .foot { position: absolute; left: 72px; right: 72px; bottom: 46px; display: flex; justify-content: space-between; align-items: baseline; font: 400 15px/1.2 Inter; color: var(--muted); letter-spacing: 0.01em; }
+  .foot .n { font-weight: 500; letter-spacing: 0.1em; }
+  .blue .foot, .navy .foot { color: rgba(255, 255, 255, 0.66); }
+
+  h1 { position: absolute; left: 72px; width: 936px; font-family: "Inter Display", Inter, sans-serif; font-weight: 700; font-size: 106px; line-height: 0.97; letter-spacing: -0.047em; text-wrap: balance; }
+  .lead { position: absolute; left: 72px; width: 860px; font: 400 30px/1.38 Inter; color: var(--body); letter-spacing: -0.006em; text-wrap: pretty; }
+  .blue .lead, .navy .lead { color: rgba(255, 255, 255, 0.86); }
+  .label { position: absolute; left: 72px; font: 600 20px/1 Inter; color: var(--blue); letter-spacing: 0.005em; }
+  .eyebrow { position: absolute; left: 72px; font: 600 15px/1 Inter; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 255, 255, 0.6); }
+
+  .shot { position: absolute; display: block; filter: drop-shadow(0 14px 34px rgba(18, 28, 45, 0.13)); }
+  .blue .shot { filter: drop-shadow(0 20px 40px rgba(6, 20, 50, 0.32)); }
+
+  /* 1 · cover */
+  .where { position: absolute; left: 72px; top: 170px; display: flex; align-items: center; gap: 14px; font: 500 24px/1 Inter; }
+  .where i { width: 12px; height: 12px; border-radius: 50%; background: #1F65C7; display: block; }
+  .hero { position: absolute; left: 72px; right: 0; top: 742px; height: 506px; background: var(--panel); overflow: hidden; }
+
+  /* 2 · the problem */
+  .receipt { position: absolute; left: 72px; width: 936px; top: 540px; height: 420px; background: #EDF3FF; overflow: hidden; }
+  .receipt img { position: absolute; left: 50%; top: -10px; width: 540px; translate: -50% 0; }
+  .receipt span { position: absolute; left: 28px; bottom: 24px; font: 400 18px/1.35 Inter; color: var(--body); }
+  .list { position: absolute; left: 72px; width: 936px; }
+  .list div { display: flex; align-items: baseline; gap: 26px; padding: 26px 0 25px; border-top: 1px solid var(--rule); font: 400 30px/1.2 Inter; color: #222; letter-spacing: -0.01em; }
+  .list div:last-child { border-bottom: 1px solid var(--rule); }
+  .list b { font: 400 17px/1 Inter; color: #72767B; letter-spacing: 0.02em; width: 26px; }
+
+  /* tags and the scanner phone */
+  .tags { position: absolute; width: 270px; height: 286px; overflow: hidden; background: #fff; border-radius: 6px; box-shadow: 0 18px 44px rgba(18, 28, 45, 0.22), 0 0 0 1px rgba(18, 28, 45, 0.06); }
+  .tags img { width: 100%; display: block; margin-top: -6px; }
+  .phone { position: absolute; background: #0E1B36; border-radius: 44px; padding: 11px; box-shadow: 0 22px 50px rgba(18, 28, 45, 0.28); }
+  .phone .screen { border-radius: 34px; overflow: hidden; background: #F2F4F7; }
+  .phone .screen img { display: block; width: 100%; }
+
+  /* 5 · the customer */
+  .phones { position: absolute; left: 72px; width: 936px; top: 548px; display: flex; justify-content: space-between; }
+  .phones figure { width: 292px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+  .phones img { width: 100%; display: block; filter: drop-shadow(0 22px 40px rgba(6, 20, 50, 0.34)); }
+  .phones figcaption { font: 500 22px/1 Inter; color: rgba(255, 255, 255, 0.92); }
+
+  /* 7 · built for the gulf */
+  .cols { position: absolute; left: 72px; width: 936px; }
+  .cols > div { display: grid; grid-template-columns: 70px 1fr; column-gap: 8px; padding: 26px 0 28px; border-top: 1px solid var(--rule); }
+  .cols b { font: 600 18px/1.6 Inter; color: var(--blue); }
+  .cols h3 { font: 600 36px/1.15 "Inter Display", Inter; letter-spacing: -0.025em; margin-bottom: 10px; }
+  .cols p { grid-column: 2; font: 400 25px/1.4 Inter; color: var(--body); letter-spacing: -0.005em; }
+  .alt { position: absolute; left: 72px; width: 936px; padding-top: 26px; border-top: 1px solid var(--rule); font: 400 25px/1.42 Inter; color: var(--blue); letter-spacing: -0.005em; }
+
+  /* 8 · what's next */
+  .built { position: absolute; left: 72px; width: 936px; }
+  .built div { display: flex; align-items: center; gap: 24px; padding: 21px 0 20px; border-top: 1px solid rgba(255, 255, 255, 0.16); font: 400 29px/1.2 Inter; letter-spacing: -0.01em; color: rgba(255, 255, 255, 0.94); }
+  .built div:last-child { border-bottom: 1px solid rgba(255, 255, 255, 0.16); }
+  .built svg { flex: none; }
+  .cta { position: absolute; left: 72px; right: 72px; bottom: 112px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .cta .demo { font: 600 34px/1.2 "Inter Display", Inter; letter-spacing: -0.02em; }
+  .cta .demo span { display: block; font: 400 26px/1.4 Inter; color: rgba(255, 255, 255, 0.7); letter-spacing: 0; }
+  .cta img { height: 58px; display: block; }
+</style>
+</head>
+<body>
+
+<!-- 1 · Laundry management, all in one place. -->
+<section class="slide" id="s1">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-light.png" alt="Ghassla" /><span class="kicker">Introduction</span><span class="right">GHASSLA.COM</span></div>
+  <div class="where"><i></i>Saudi Arabia &amp; Bahrain</div>
+  <h1 style="top: 214px; font-size: 122px">Laundry management, all&nbsp;in&nbsp;one&nbsp;place.</h1>
+  <p class="lead" style="top: 618px">One system for the counter, the floor, the owner and the customer.</p>
+  <div class="hero">
+    <img src="assets/deck/cover-desktop.png" style="position: absolute; left: 34px; top: 40px; width: 1120px" alt="" />
+    <img src="assets/deck/cover-phone.png" style="position: absolute; left: 612px; top: 92px; width: 300px; filter: drop-shadow(0 18px 36px rgba(18, 28, 45, 0.25))" alt="" />
+  </div>
+  <div class="foot"><span>Laundry and dry-cleaning management software</span><span class="n">01 / 08<span class="ig-only">&nbsp;&nbsp;→</span></span></div>
+</section>
+
+<!-- 2 · When the counter runs on paper. -->
+<section class="slide" id="s2">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-light.png" alt="Ghassla" /><span class="kicker">01 / The problem</span><span class="right">GHASSLA.COM</span></div>
+  <h1 style="top: 168px">When the counter runs on paper.</h1>
+  <p class="lead" style="top: 392px">A missed entry can become a lost garment, an uncollected order or a discrepancy at closing.</p>
+  <div class="receipt">
+    <img src="assets/deck/receipt.png" alt="" />
+    <span>A paper-based order<br />has no shared record.</span>
+  </div>
+  <div class="list" style="top: 1000px">
+    <div><b>01</b>Handwritten garment tags</div>
+    <div><b>02</b>Uncollected orders</div>
+    <div><b>03</b>Unrecorded sales and discounts</div>
+  </div>
+  <div class="foot"><span>Illustration of manual laundry workflows</span><span class="n">02 / 08</span></div>
+</section>
+
+<!-- 3 · Take orders. Print tags. -->
+<section class="slide" id="s3">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-light.png" alt="Ghassla" /><span class="kicker">02 / The counter</span><span class="right">GHASSLA.COM</span></div>
+  <h1 style="top: 168px">Take orders.<br />Print tags.</h1>
+  <p class="lead" style="top: 392px">Select garments and services from a picture grid. Print the receipt and garment tags in the same workflow.</p>
+  <span class="label" style="top: 546px">01 — Picture-based point of sale</span>
+  <img class="shot" src="assets/deck/pos.png" style="left: 72px; top: 608px; width: 936px" alt="" />
+  <div class="tags" style="left: 760px; top: 930px"><img src="../promo-video/public/shots/print-tags.jpg" alt="" /></div>
+  <div class="foot"><span>Product interface · Demonstration data</span><span class="n">03 / 08</span></div>
+</section>
+
+<!-- 4 · Know where every order is. -->
+<section class="slide" id="s4">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-light.png" alt="Ghassla" /><span class="kicker">03 / The floor</span><span class="right">GHASSLA.COM</span></div>
+  <h1 style="top: 168px">Know where<br />every order is.</h1>
+  <p class="lead" style="top: 392px">From received to ready. Staff scan garment tags; the order board updates as work moves through the shop.</p>
+  <span class="label" style="top: 546px">02 — Order tracking</span>
+  <img class="shot" src="assets/deck/board.png" style="left: 72px; top: 608px; width: 936px" alt="" />
+  <div class="phone" style="left: 796px; top: 858px; width: 252px">
+    <div class="screen" style="height: 376px"><img src="../promo-video/public/shots/m-scan-3.jpg" style="margin-top: -172px" alt="" /></div>
+  </div>
+  <div class="foot"><span>Product interface · Demonstration data</span><span class="n">04 / 08</span></div>
+</section>
+
+<!-- 5 · Ready. On their phone. -->
+<section class="slide blue" id="s5">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-dark.png" alt="Ghassla" /><span class="kicker">04 / The customer</span><span class="right">GHASSLA.COM</span></div>
+  <h1 style="top: 168px">Ready.<br />On their phone.</h1>
+  <p class="lead" style="top: 392px">Order updates, prepaid packages and curbside pickup, in Arabic and English.</p>
+  <div class="phones">
+    <figure><img src="assets/deck/phone-wallet.png" alt="" /><figcaption>Prepaid balance</figcaption></figure>
+    <figure><img src="assets/deck/phone-pass.png" alt="" /><figcaption>Collection pass</figcaption></figure>
+    <figure><img src="assets/deck/phone-arabic.png" alt="" /><figcaption>Arabic experience</figcaption></figure>
+  </div>
+  <div class="foot"><span>Customer app · Demonstration data</span><span class="n">05 / 08</span></div>
+</section>
+
+<!-- 6 · Close the day with the numbers. -->
+<section class="slide" id="s6">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-light.png" alt="Ghassla" /><span class="kicker">05 / The owner</span><span class="right">GHASSLA.COM</span></div>
+  <h1 style="top: 168px">Close the day<br />with the numbers.</h1>
+  <p class="lead" style="top: 392px">VAT reports, cash closing, customer credit, staff attendance and payroll in the same system.</p>
+  <span class="label" style="top: 546px">03 — Finance and operations</span>
+  <img class="shot" src="assets/deck/vat.png" style="left: 72px; top: 608px; width: 936px" alt="" />
+  <div class="foot"><span>Product interface · Demonstration data</span><span class="n">06 / 08</span></div>
+</section>
+
+<!-- 7 · Designed for the laundry. Built for the Gulf. -->
+<section class="slide" id="s7">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-light.png" alt="Ghassla" /><span class="kicker">06 / Built for the Gulf</span><span class="right">GHASSLA.COM</span></div>
+  <h1 style="top: 168px; font-size: 92px">Designed for the laundry.<br />Built for the Gulf.</h1>
+  <div class="cols" style="top: 498px">
+    <div><b>01</b><h3>Garment-first</h3><p>Thobes, ghutras and abayas. Picture-based ordering, item-level tags and scan-based tracking.</p></div>
+    <div><b>02</b><h3>Customer relationship</h3><p>Branded order updates, prepaid packages, credit accounts and pickup from the car.</p></div>
+    <div><b>03</b><h3>One operating system</h3><p>Counter, order board, accounts, staff and customer app connected to the same record.</p></div>
+  </div>
+  <p class="alt" style="top: 1078px">The alternative to stitching together separate point-of-sale, messaging and back-office tools.</p>
+  <div class="foot"><span>Product positioning</span><span class="n">07 / 08</span></div>
+</section>
+
+<!-- 8 · Ghassla is live. -->
+<section class="slide navy" id="s8">
+  <div class="top"><img class="logo" src="../promo-video/public/brand/wordmark-dark.png" alt="Ghassla" /><span class="kicker">07 / Now live</span><span class="right">GHASSLA.COM</span></div>
+  <span class="eyebrow" style="top: 178px">Available now</span>
+  <h1 style="top: 216px">Ghassla is live. Ready for your laundry.</h1>
+  <div class="built" style="top: 470px">
+    <div><svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#4CC38A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>Point of sale, receipts and garment tags</div>
+    <div><svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#4CC38A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>Order board and barcode tracking</div>
+    <div><svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#4CC38A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>Prepaid balances and credit accounts</div>
+    <div><svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#4CC38A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>Finance, staff and payroll</div>
+    <div><svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#4CC38A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>Bilingual customer application</div>
+  </div>
+  <div class="cta">
+    <div class="demo">Book a demo<span><span class="li-only">ghassla.com</span><span class="ig-only">Link in bio · ghassla.com</span></span></div>
+    <img src="../promo-video/public/brand/wordmark-dark.png" alt="Ghassla" />
+  </div>
+  <div class="foot"><span>Screens shown with demonstration data</span><span class="n">08 / 08</span></div>
+</section>
+
+</body>
+</html>

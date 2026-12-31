@@ -104,8 +104,8 @@ export default function ExpensesPage() {
               </Select>
             </Field>
             <div className="relative min-w-48 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <Input className="pl-9" placeholder={t('common.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+              <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <Input className="ps-9" placeholder={t('common.search')} value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
           </div>
           <ErrorBox error={list.error} />
@@ -140,9 +140,9 @@ export default function ExpensesPage() {
                       <td className="max-w-xs truncate text-slate-600 bidi">{e.notes}</td>
                       <td className="whitespace-nowrap">{t(`paymentMethod.${e.method}`)}</td>
                       <td className="num font-semibold">{money(e.amount)}</td>
-                      <td className="whitespace-nowrap text-right">
+                      <td className="whitespace-nowrap text-end">
                         {e.attachmentIds.map((id: string) => (
-                          <a key={id} href={`/api/files/${id}`} target="_blank" rel="noreferrer" className="mr-2 inline-block text-slate-500 hover:text-slate-800" aria-label={t('finance.attachment')}>
+                          <a key={id} href={`/api/files/${id}`} target="_blank" rel="noreferrer" className="me-2 inline-block text-slate-500 hover:text-slate-800" aria-label={t('finance.attachment')}>
                             <Paperclip className="size-4" />
                           </a>
                         ))}
@@ -154,7 +154,7 @@ export default function ExpensesPage() {
                           !readOnly && (
                             <>
                               {can('expenses', 'edit') && (
-                                <button className="mr-2 text-sm text-brand-700 hover:underline" onClick={() => setEditing(e)}>
+                                <button className="me-2 text-sm text-brand-700 hover:underline" onClick={() => setEditing(e)}>
                                   {t('common.edit')}
                                 </button>
                               )}

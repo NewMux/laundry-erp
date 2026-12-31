@@ -1,12 +1,18 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
+import { CURRENCY_CODES, bhDate, isLate, parseSettings, promiseOf, round3 } from '@laundry/shared';
 import { requireSuperAdmin, scopedDb } from '../lib/context';
 import { AppError, notFound } from '../lib/errors';
 import { RESET_TTL_ADMIN_MIN, createResetToken, resetUrl } from '../lib/password-reset';
 import { createSession } from '../lib/session';
-import { subscriptionInfo } from '../lib/subscription';
+import { addSubscriptionMonths, subscriptionInfo } from '../lib/subscription';
 import { parse, zOptStr } from '../lib/validate';
 import { createTenant } from '../seed/tenant-setup';
+import { num } from '../lib/prisma';
+import { feeTerms, feesByMonth } from './growth.service';
+import { sendOrderNotices } from './order-notices';
+import { listingState } from './marketplace.service';
 import { signupSchema } from './onboarding.routes';
 
 /**
@@ -136,7 +142,10 @@ export default async function platformRoutes(app: FastifyInstance) {
       template: body.template,
       planCode: body.planCode,
       trialDays: body.trialDays,
+      currency: body.currency,
+      documentLanguage: body.documentLanguage,
       owner: { name: body.owner.name, username: body.owner.username, email: body.owner.email ?? null, password: body.owner.password },
+      settings: body.vatRate !== undefined ? { vatRate: body.vatRate } : undefined,
     });
     return { tenant: { id: tenant.id, slug: tenant.slug } };
   });
@@ -151,6 +160,9 @@ export default async function platformRoutes(app: FastifyInstance) {
     subscriptionPaymentStatus: z.enum(['PAID', 'UNPAID', 'OVERDUE']).optional(),
     maxUsersOverride: z.number().int().min(1).max(500).nullable().optional(),
     adminNotes: zOptStr(2000),
+    /** Ghassla's fee on app orders delivered from now on. */
+    commissionPercent: z.number().min(0).max(50).optional(),
+    commissionOn: z.enum(['MARKET', 'APP']).optional(),
   });
 
   app.patch('/tenants/:id', async (req) => {
@@ -168,7 +180,7 @@ export default async function platformRoutes(app: FastifyInstance) {
         action: 'platform.tenant_updated',
         entity: 'tenant',
         entityId: id,
-        oldValue: { status: before.status, planId: before.planId, currentPeriodEnd: before.currentPeriodEnd, trialEndsAt: before.trialEndsAt },
+        oldValue: { status: before.status, planId: before.planId, currentPeriodEnd: before.currentPeriodEnd, trialEndsAt: before.trialEndsAt, commissionPercent: num(before.commissionPercent), commissionOn: before.commissionOn },
         newValue: JSON.parse(JSON.stringify(body)),
         ip: req.ip,
       },
@@ -209,8 +221,7 @@ export default async function platformRoutes(app: FastifyInstance) {
     if (!t) throw notFound('Tenant');
     const now = new Date();
     const from = t.currentPeriodEnd && t.currentPeriodEnd > now ? t.currentPeriodEnd : now;
-    const end = new Date(from);
-    end.setMonth(end.getMonth() + months);
+    const end = addSubscriptionMonths(from, months);
     const updated = await prisma.tenant.update({
       where: { id },
       data: {
@@ -218,6 +229,20 @@ export default async function platformRoutes(app: FastifyInstance) {
         subscriptionStart: t.subscriptionStart ?? now,
         currentPeriodEnd: end,
         subscriptionPaymentStatus: 'PAID',
+      },
+    });
+    // A payment Ghassla recorded: the shop's audit log shows who extended it, by how much, and from what.
+    await scopedDb(prisma, id).auditLog.create({
+      data: {
+        tenantId: id,
+        userId: req.auth!.user.id,
+        userName: `${req.auth!.user.name} (Ghassla)`,
+        action: 'platform.tenant_renewed',
+        entity: 'tenant',
+        entityId: id,
+        oldValue: { status: t.status, currentPeriodEnd: t.currentPeriodEnd, subscriptionPaymentStatus: t.subscriptionPaymentStatus },
+        newValue: { months, status: updated.status, currentPeriodEnd: updated.currentPeriodEnd, subscriptionPaymentStatus: updated.subscriptionPaymentStatus },
+        ip: req.ip,
       },
     });
     return { tenant: { id: updated.id, currentPeriodEnd: updated.currentPeriodEnd } };
@@ -235,6 +260,176 @@ export default async function platformRoutes(app: FastifyInstance) {
     await createSession(prisma, app.config, req, reply, admin.user.id, t.id, { supportMode: true, expiresAt: t.supportAccessUntil });
     await scopedDb(prisma, id).auditLog.create({
       data: { tenantId: id, userId: admin.user.id, userName: `${admin.user.name} (Ghassla)`, action: 'platform.support_session', entity: 'tenant', entityId: id, ip: req.ip },
+    });
+    return { ok: true };
+  });
+
+  // ───── Marketplace: approving laundry pages, reported reviews, account requests ─────
+
+  app.get('/marketplace', async () => {
+    const [listings, reviews, requests, closing] = await Promise.all([
+      prisma.marketListing.findMany({ include: { tenant: true }, orderBy: [{ submittedAt: { sort: 'asc', nulls: 'last' } }, { updatedAt: 'desc' }] }),
+      prisma.review.findMany({
+        where: { OR: [{ hidden: true }, { reportedBy: { isEmpty: false } }] },
+        include: { tenant: { select: { name: true } } },
+        orderBy: { updatedAt: 'desc' },
+        take: 100,
+      }),
+      prisma.signupRequest.findMany({ where: { handledAt: null }, orderBy: { createdAt: 'asc' }, take: 100 }),
+      prisma.tenant.findMany({ where: { closeRequestedAt: { not: null } }, select: { id: true, name: true, phone: true, closeRequestedAt: true }, orderBy: { closeRequestedAt: 'asc' } }),
+    ]);
+    return {
+      closing,
+      listings: listings.map((l) => ({ tenantId: l.tenantId, name: l.tenant.name, nameAr: l.tenant.nameAr, code: l.tenant.customerCode, reviewedAt: l.reviewedAt, reviewedByName: l.reviewedByName, ...listingState(l, l.tenant) })),
+      reviews: reviews.map((r) => ({ id: r.id, shop: r.tenant.name, rating: r.rating, comment: r.comment, hidden: r.hidden, reports: r.reportedBy.length, createdAt: r.createdAt })),
+      requests,
+    };
+  });
+
+  const tenantParam = z.object({ tenantId: z.string().min(1).max(64) });
+
+  async function decide(req: FastifyRequest, tenantId: string, action: string, data: Prisma.MarketListingUpdateInput, note?: string) {
+    const admin = req.auth!.user;
+    await prisma.marketListing.update({ where: { tenantId }, data: { ...data, submittedAt: null, reviewedAt: new Date(), reviewedByName: admin.name } });
+    await scopedDb(prisma, tenantId).auditLog.create({
+      data: { tenantId, userId: admin.id, userName: `${admin.name} (Ghassla)`, action, entity: 'tenant', entityId: tenantId, note: note ?? null, ip: req.ip },
+    });
+    return { ok: true };
+  }
+
+  app.post('/marketplace/:tenantId/approve', async (req) => {
+    const { tenantId } = parse(tenantParam, req.params);
+    const { submittedAt } = parse(z.object({ submittedAt: z.coerce.date() }), req.body);
+    const l = await prisma.marketListing.findUnique({ where: { tenantId } });
+    if (!l) throw notFound('Listing');
+    // Approve exactly the text that was read: an edit made since then must be looked at too.
+    if (!l.enabled || l.submittedAt?.getTime() !== submittedAt.getTime()) {
+      throw new AppError(409, 'CHANGED', 'The laundry changed this page since you opened it. Look at it again');
+    }
+    return decide(req, tenantId, 'platform.listing_approved', { live: l.draft as object, rejectReason: null });
+  });
+
+  /** Send a page back with a reason. `takeDown` also removes the approved copy customers see now. */
+  app.post('/marketplace/:tenantId/reject', async (req) => {
+    const { tenantId } = parse(tenantParam, req.params);
+    const { reason, takeDown } = parse(z.object({ reason: z.string().trim().min(3).max(300), takeDown: z.boolean().default(false) }), req.body);
+    if (!(await prisma.marketListing.findUnique({ where: { tenantId } }))) throw notFound('Listing');
+    return decide(req, tenantId, takeDown ? 'platform.listing_removed' : 'platform.listing_rejected', { rejectReason: reason, ...(takeDown ? { live: Prisma.DbNull } : {}) }, reason);
+  });
+
+  /** Hide or show a review. Showing it clears its reports. */
+  app.patch('/reviews/:id', async (req) => {
+    const { id } = parse(z.object({ id: z.string().min(1).max(64) }), req.params);
+    const { hidden } = parse(z.object({ hidden: z.boolean() }), req.body);
+    await prisma.review.update({ where: { id }, data: { hidden, ...(hidden ? {} : { reportedBy: [] }) } });
+    return { ok: true };
+  });
+
+  app.post('/signup-requests/:id/done', async (req) => {
+    const { id } = parse(z.object({ id: z.string().min(1).max(64) }), req.params);
+    await prisma.signupRequest.update({ where: { id }, data: { handledAt: new Date() } });
+    return { ok: true };
+  });
+
+  // ───── Service: who is on time, and problems customers brought to Ghassla ─────
+
+  app.get('/service', async () => {
+    const since = new Date(Date.now() - 30 * 86400_000);
+    const [judged, open, escalated, active] = await Promise.all([
+      prisma.order.groupBy({ by: ['tenantId', 'late'], where: { late: { not: null }, createdAt: { gte: since } }, _count: true }),
+      prisma.orderIssue.groupBy({ by: ['tenantId'], where: { resolvedAt: null }, _count: true }),
+      prisma.orderIssue.findMany({
+        where: { escalatedAt: { not: null }, resolvedAt: null },
+        include: { tenant: { select: { name: true, phone: true } }, order: { select: { orderNo: true, appRef: true } }, customer: { select: { name: true, mobile: true } } },
+        orderBy: { escalatedAt: 'asc' },
+        take: 200,
+      }),
+      prisma.order.findMany({
+        where: { source: 'APP', status: { in: ['RECEIVED', 'IN_PROCESS', 'IRONING', 'READY'] } },
+        select: { tenantId: true, status: true, outbound: true, promisedAt: true, deliverySlot: true },
+      }),
+    ]);
+    const now = new Date();
+    const lateNow = new Map<string, number>();
+    for (const o of active) {
+      if ((o.status !== 'READY' || o.outbound === 'DELIVERY') && isLate(promiseOf(o), now)) lateNow.set(o.tenantId, (lateNow.get(o.tenantId) ?? 0) + 1);
+    }
+    const ids = [...new Set([...judged, ...open, ...active].map((r) => r.tenantId))];
+    const names = new Map((await prisma.tenant.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((t) => [t.id, t.name]));
+    const count = (id: string, late: boolean) => judged.find((j) => j.tenantId === id && j.late === late)?._count ?? 0;
+    return {
+      laundries: ids
+        .map((id) => ({ tenantId: id, name: names.get(id) ?? '', orders: count(id, true) + count(id, false), late: count(id, true), lateNow: lateNow.get(id) ?? 0, openIssues: open.find((o) => o.tenantId === id)?._count ?? 0 }))
+        .sort((a, b) => b.lateNow + b.openIssues - (a.lateNow + a.openIssues) || a.name.localeCompare(b.name)),
+      escalated: escalated.map((i) => ({
+        id: i.id,
+        shop: i.tenant.name,
+        shopPhone: i.tenant.phone,
+        // The customer asked Ghassla to step in, so Ghassla may call them.
+        customer: i.customer.name,
+        customerPhone: i.customer.mobile,
+        no: i.order.orderNo !== null ? String(i.order.orderNo) : (i.order.appRef ?? ''),
+        kind: i.kind,
+        text: i.text,
+        reply: i.reply,
+        createdAt: i.createdAt,
+        escalatedAt: i.escalatedAt,
+      })),
+    };
+  });
+
+  app.post('/issues/:id/close', async (req) => {
+    const { id } = parse(z.object({ id: z.string().min(1).max(64) }), req.params);
+    const { note } = parse(z.object({ note: z.string().trim().min(2).max(500) }), req.body);
+    const issue = await prisma.orderIssue.findFirst({ where: { id, escalatedAt: { not: null }, resolvedAt: null } });
+    if (!issue) throw notFound('Problem');
+    const now = new Date();
+    await prisma.orderIssue.update({ where: { id }, data: { resolvedAt: now, reply: note, repliedAt: now, repliedBy: 'Ghassla' } });
+    await sendOrderNotices(app, [{ tenantId: issue.tenantId, orderId: issue.orderId, kind: 'issue_reply' }]);
+    return { ok: true };
+  });
+
+  // ───── Ghassla's fees ─────
+
+  const monthParam = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+
+  /** What each laundry owes for a month: the fee and how many orders it is for, not the laundry's sales. */
+  app.get('/fees', async (req) => {
+    const { month } = parse(z.object({ month: monthParam }), req.query);
+    const [rows, paid, terms] = await Promise.all([
+      feesByMonth(prisma, null, month),
+      prisma.feePayment.findMany({ where: { month } }),
+      prisma.tenant.findMany({ select: { id: true, name: true, settings: true, commissionPercent: true, commissionOn: true }, orderBy: { name: 'asc' } }),
+    ]);
+    const list = terms
+      .map((t) => {
+        const r = rows.find((x) => x.tenantId === t.id);
+        const p = paid.find((x) => x.tenantId === t.id);
+        return { tenantId: t.id, name: t.name, currency: parseSettings(t.settings).currency, terms: feeTerms(t), orders: r?.orders ?? 0, fee: r?.fee ?? 0, paidAt: p?.createdAt ?? null, paidAmount: p ? num(p.amount) : null };
+      })
+      .filter((t) => t.fee > 0 || t.terms.percent > 0 || t.paidAt);
+    // Each currency on its own: riyals and dinars don't add up.
+    const totals = CURRENCY_CODES.flatMap((currency) => {
+      const own = list.filter((t) => t.currency === currency);
+      return own.length ? [{ currency, total: round3(own.reduce((s, t) => s + t.fee, 0)), paid: round3(own.reduce((s, t) => s + (t.paidAt ? t.fee : 0), 0)) }] : [];
+    });
+    return { month, ended: month < bhDate().slice(0, 7), laundries: list, totals };
+  });
+
+  app.put('/fees/:tenantId/:month', async (req) => {
+    const { tenantId, month } = parse(tenantParam.extend({ month: monthParam }), req.params);
+    const { paid } = parse(z.object({ paid: z.boolean() }), req.body);
+    if (month >= bhDate().slice(0, 7)) throw new AppError(409, 'MONTH_OPEN', 'This month is not over yet');
+    if (!paid) {
+      await prisma.feePayment.deleteMany({ where: { tenantId, month } });
+    } else {
+      const amount = (await feesByMonth(prisma, tenantId, month))[0]?.fee ?? 0;
+      if (amount <= 0) throw notFound('Fee');
+      const data = { amount, byName: req.auth!.user.name };
+      await prisma.feePayment.upsert({ where: { tenantId_month: { tenantId, month } }, create: { tenantId, month, ...data }, update: data });
+    }
+    await scopedDb(prisma, tenantId).auditLog.create({
+      data: { tenantId, userId: req.auth!.user.id, userName: `${req.auth!.user.name} (Ghassla)`, action: paid ? 'platform.fee_paid' : 'platform.fee_unpaid', entity: 'tenant', entityId: tenantId, note: month, ip: req.ip },
     });
     return { ok: true };
   });

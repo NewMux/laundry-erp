@@ -6,7 +6,7 @@ import {
   calcOrder,
   can,
   expectedReadyAt,
-  formatBhd,
+  formatMoney,
   formatMobile,
   nextPieceStatus,
   normalizeMobile,
@@ -118,8 +118,8 @@ describe('scan codes, phones, money format', () => {
     expect(formatMobile('97333112233')).toBe('+973 3311 2233');
   });
   it('formats BHD with 3 decimals and thousands separators', () => {
-    expect(formatBhd(1234.5)).toBe('BHD 1,234.500');
-    expect(formatBhd(-0.1, false)).toBe('-0.100');
+    expect(formatMoney(1234.5)).toBe('BHD 1,234.500');
+    expect(formatMoney(-0.1, 'BHD', { withCurrency: false })).toBe('-0.100');
   });
 });
 

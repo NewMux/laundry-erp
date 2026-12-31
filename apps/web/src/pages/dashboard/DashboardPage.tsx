@@ -13,7 +13,8 @@ const EXPENSES = '#eb6834';
 
 /** Owner dashboard — today at a glance and month-to-date, usable on a phone. */
 export default function DashboardPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const shown = (x: { name: string; nameAr?: string | null }) => (i18n.language === 'ar' && x.nameAr) || x.name;
   const q = useQuery({ queryKey: ['dashboard'], queryFn: () => api.get('/api/dashboard'), refetchInterval: 60_000 });
   if (q.isLoading) return <Loading />;
   if (!q.data) return <div className="p-6"><ErrorBox error={q.error} /></div>;
@@ -125,14 +126,14 @@ export default function DashboardPage() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="min-w-0" title={t('dashboard.topItems')}>
           {d.month.topItems.length ? (
-            <BarList rows={d.month.topItems.map((x: any) => ({ label: x.name, value: x.pieces, sub: fin ? `· ${money(x.amount)}` : undefined }))} />
+            <BarList rows={d.month.topItems.map((x: any) => ({ label: shown(x), value: x.pieces, sub: fin ? `· ${money(x.amount)}` : undefined }))} />
           ) : (
             <p className="text-sm text-slate-500">{t('dashboard.noTrend')}</p>
           )}
         </Card>
         <Card title={t('dashboard.topServices')}>
           {d.month.topServices.length ? (
-            <BarList rows={d.month.topServices.map((x: any) => ({ label: x.name, value: x.pieces, sub: fin ? `· ${money(x.amount)}` : undefined }))} />
+            <BarList rows={d.month.topServices.map((x: any) => ({ label: shown(x), value: x.pieces, sub: fin ? `· ${money(x.amount)}` : undefined }))} />
           ) : (
             <p className="text-sm text-slate-500">{t('dashboard.noTrend')}</p>
           )}

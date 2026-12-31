@@ -7,6 +7,7 @@ import { ctxOf } from '../lib/service-context';
 import { parse } from '../lib/validate';
 import { ORDER_LIST_SELECT, loadOrderDetail, redactOrder } from './orders.routes';
 import { advanceOrder } from './orders.service';
+import { withArabicItemNames } from '../lib/arabic-names';
 
 export async function computeAlerts(app: FastifyInstance, req: Parameters<typeof requireTenant>[0]) {
   const a = requireTenant(req);
@@ -62,7 +63,7 @@ export default async function trackingRoutes(app: FastifyInstance) {
       take: 500,
     });
     const columns: Record<string, unknown[]> = { RECEIVED: [], IN_PROCESS: [], IRONING: [], READY: [] };
-    for (const o of orders) columns[o.status]?.push(redactOrder(req, o));
+    for (const o of await withArabicItemNames(app.tdb(req), orders)) columns[o.status]?.push(redactOrder(req, o));
     return { columns };
   });
 
@@ -86,9 +87,9 @@ export default async function trackingRoutes(app: FastifyInstance) {
       return { action: 'lookup', pieceNo: null, order: redactOrder(req, o!) };
     }
     const parsed = parseScan(body.code);
-    if (!parsed) throw new AppError(400, 'BAD_CODE', `Unrecognised code "${body.code}"`);
+    if (!parsed) throw new AppError(400, 'BAD_CODE', `Unrecognised code "${body.code}"`, undefined, { key: 'BAD_CODE', params: { code: body.code } });
     const found = await db.order.findFirst({ where: { orderNo: parsed.orderNo }, select: { id: true } });
-    if (!found) throw notFound(`Order #${parsed.orderNo}`);
+    if (!found) throw new AppError(404, 'NOT_FOUND', `Order #${parsed.orderNo} not found`, undefined, { key: 'ORDER_NO_NOT_FOUND', params: { no: parsed.orderNo } });
     if (body.mode === 'lookup') {
       const o = await loadOrderDetail(db, found.id);
       return { action: 'lookup', pieceNo: parsed.pieceNo, order: redactOrder(req, o!) };

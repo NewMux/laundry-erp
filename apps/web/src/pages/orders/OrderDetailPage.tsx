@@ -23,6 +23,7 @@ import { PIECE_STATUSES, waitingOutside } from '@laundry/shared';
 import { api, openFile } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { dateTime, money, phone, STATUS_COLOR } from '../../lib/format';
+import { useCatalog } from '../../lib/catalog';
 import { printOrder } from '../../lib/print';
 import { Badge, Button, Card, ErrorBox, Field, Loading, Modal, PageHeader, Select, Textarea } from '../../components/ui';
 import { OrderFlags, PaymentBadge, StatusBadge } from '../../components/orders';
@@ -41,7 +42,11 @@ const PIECE_BG: Record<string, string> = {
 
 export default function OrderDetailPage() {
   const { id } = useParams();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // An order keeps the names it was taken under (English); an Arabic screen shows the price list's Arabic names.
+  const catalog = useCatalog();
+  const shownName = (kind: 'items' | 'services', id: string | null | undefined, name: string) =>
+    (i18n.language === 'ar' && id && catalog.data?.[kind].find((x) => x.id === id)?.name) || name;
   const { can, hasCap, readOnly } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
@@ -119,7 +124,7 @@ export default function OrderDetailPage() {
       <PageHeader
         back={
           <button onClick={() => navigate(-1)} className="mb-1 flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
-            <ArrowLeft className="size-4" /> {t('common.back')}
+            <ArrowLeft className="size-4 rtl:-scale-x-100" /> {t('common.back')}
           </button>
         }
         title={
@@ -186,7 +191,7 @@ export default function OrderDetailPage() {
           </Button>
         )}
         {active && !readOnly && can('tracking', 'edit') && !o.onHold && o.status !== 'READY' && (
-          <Button icon={<ArrowRight className="size-4" />} loading={action.isPending && action.variables?.path === 'advance'} onClick={() => action.mutate({ path: 'advance', body: { pieceNos: selected.length ? selected : null } })}>
+          <Button icon={<ArrowRight className="size-4 rtl:-scale-x-100" />} loading={action.isPending && action.variables?.path === 'advance'} onClick={() => action.mutate({ path: 'advance', body: { pieceNos: selected.length ? selected : null } })}>
             {t('orders.advance')}
           </Button>
         )}
@@ -257,11 +262,11 @@ export default function OrderDetailPage() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="font-semibold">
-                        {it.quantity}× {it.itemName}
-                        {it.unit === 'SQM' && <span className="font-normal text-slate-500"> · {it.area} m²</span>}
+                        {it.quantity}× {shownName('items', it.itemTypeId, it.itemName)}
+                        {it.unit === 'SQM' && <span className="font-normal text-slate-500"> · {t('print.area', { area: it.area })}</span>}
                       </div>
                       <div className="text-sm text-slate-600">
-                        {it.serviceName}
+                        {shownName('services', it.serviceTypeId, it.serviceName)}
                         {it.color && ` · ${it.color}`}
                         {it.brand && ` · ${it.brand}`}
                       </div>
@@ -269,7 +274,7 @@ export default function OrderDetailPage() {
                       {it.customerPackageId && <Badge color="green" className="mt-1">{t('pos.packageApplied')}</Badge>}
                     </div>
                     {showPrices && (
-                      <div className="text-right">
+                      <div className="text-end">
                         <div className="font-semibold tabular-nums">{money(it.lineTotal)}</div>
                         <div className="text-xs text-slate-500 tabular-nums">
                           {money(it.unitPrice)} × {it.unit === 'SQM' ? it.area : it.quantity}
@@ -400,7 +405,7 @@ export default function OrderDetailPage() {
                     <div>
                       <div className="font-medium">
                         {t(`paymentMethod.${p.method}`)}
-                        {p.kind === 'REFUND' && <Badge color="red" className="ml-1">{t('orders.refundBadge')}</Badge>}
+                        {p.kind === 'REFUND' && <Badge color="red" className="ms-1">{t('orders.refundBadge')}</Badge>}
                       </div>
                       <div className="text-xs text-slate-500">
                         {dateTime(p.createdAt)} · {p.createdByName}
@@ -490,7 +495,7 @@ export default function OrderDetailPage() {
               <button
                 key={s}
                 onClick={() => setTargetStatus(s)}
-                className={clsx('rounded-xl border-2 px-3 py-2 text-left text-sm font-semibold', targetStatus === s ? 'border-brand-500 bg-brand-50' : 'border-slate-200')}
+                className={clsx('rounded-xl border-2 px-3 py-2 text-start text-sm font-semibold', targetStatus === s ? 'border-brand-500 bg-brand-50' : 'border-slate-200')}
               >
                 <Badge color={STATUS_COLOR[s]}>{t(`orderStatus.${s}`)}</Badge>
               </button>
@@ -506,7 +511,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-3">
       <dt className="text-slate-500">{label}</dt>
-      <dd className="text-right font-medium tabular-nums">{value}</dd>
+      <dd className="text-end font-medium tabular-nums">{value}</dd>
     </div>
   );
 }

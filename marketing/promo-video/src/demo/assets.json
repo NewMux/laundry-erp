@@ -1,0 +1,17 @@
+{
+ "note": "Downloaded by scripts/demo_mix.py into public/demo/audio/. Never committed: the music is licensed for use in the video, not for redistribution.",
+ "music": {
+  "file": "focus-on-yourself.mp3",
+  "title": "Focus on Yourself",
+  "artist": "Eugenio Mininni",
+  "url": "https://assets.mixkit.co/music/568/568.mp3",
+  "license": "Mixkit Stock Music Free License",
+  "start": 9.0,
+  "for": "the Arabic sales demo"
+ },
+ "voice": {
+  "file": "assets/voice/demo-narration-ar.mp3",
+  "words": "assets/voice/demo-narration-ar.words.json",
+  "by": "ElevenLabs, model eleven_v4, voice \"Fares - فارس\" (Gulf Arabic)"
+ }
+}

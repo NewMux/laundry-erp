@@ -14,6 +14,9 @@ import RolesSettings from './RolesSettings';
 import SubscriptionSettings from './SubscriptionSettings';
 import AuditLogPage from './AuditLogPage';
 import CustomerAppSettings from './CustomerAppSettings';
+import MarketplaceSettings from './MarketplaceSettings';
+import RewardsSettings from './RewardsSettings';
+import FeesSettings from './FeesSettings';
 
 const SECTIONS: { path: string; label: string; perm: [Module, Action]; el: React.ReactNode }[] = [
   { path: 'shop', label: 'settings.shop', perm: ['settings', 'view'], el: <ShopSettings /> },
@@ -21,6 +24,9 @@ const SECTIONS: { path: string; label: string; perm: [Module, Action]; el: React
   { path: 'price-list', label: 'settings.priceList', perm: ['catalog', 'view'], el: <PriceListSettings /> },
   { path: 'packages', label: 'settings.packages', perm: ['catalog', 'view'], el: <PackagesSettings /> },
   { path: 'customer-app', label: 'settings.customerApp', perm: ['settings', 'view'], el: <CustomerAppSettings /> },
+  { path: 'marketplace', label: 'settings.marketplace', perm: ['settings', 'view'], el: <MarketplaceSettings /> },
+  { path: 'rewards', label: 'settings.rewards', perm: ['settings', 'view'], el: <RewardsSettings /> },
+  { path: 'fees', label: 'settings.fees', perm: ['finance_reports', 'view'], el: <FeesSettings /> },
   { path: 'printing', label: 'settings.printing', perm: ['settings', 'view'], el: <PrintingSettings /> },
   { path: 'messages', label: 'settings.messages', perm: ['settings', 'view'], el: <PreferencesSettings section="messages" /> },
   { path: 'users', label: 'settings.users', perm: ['users', 'view'], el: <UsersSettings /> },

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { SALARIES_CATEGORY, addDays, bhDate, can, daysBetween, hasCap, monthRange, weekday } from '@laundry/shared';
+import { SALARIES_CATEGORY, addDays, atTime, bhDate, can, daysBetween, hasCap, monthRange, weekday } from '@laundry/shared';
 import { assertDayOpen } from '../lib/business-date';
 import { anyPerm, audit, perm, requireAuth, requireTenant } from '../lib/context';
 import { AppError, forbidden, notFound } from '../lib/errors';
@@ -228,7 +228,7 @@ export default async function staffRoutes(app: FastifyInstance) {
     );
     const db = app.tdb(req);
     if (!(await db.employee.findFirst({ where: { id: body.employeeId } }))) throw notFound('Employee');
-    const at = (hhmm?: string | null) => (hhmm ? new Date(`${body.date}T${hhmm}:00+03:00`) : null);
+    const at = (hhmm?: string | null) => (hhmm ? atTime(body.date, hhmm) : null);
     const data = { checkIn: at(body.checkIn), checkOut: at(body.checkOut), status: body.status, note: body.note ?? null, source: 'MANUAL' };
     const existing = await db.attendance.findFirst({ where: { employeeId: body.employeeId, date: body.date } });
     const rec = existing

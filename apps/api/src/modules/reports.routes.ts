@@ -1,18 +1,26 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { bhDate, can, hasCap } from '@laundry/shared';
+import { bhDate, can, hasCap, parseSettings, type DocLanguage } from '@laundry/shared';
 import { audit, requireTenant } from '../lib/context';
 import { tablesToXlsx } from '../lib/excel';
 import { forbidden, notFound } from '../lib/errors';
 import { fileDataUri } from '../lib/files';
+import { requestLang } from '../lib/request-context';
+import { requestT, translator } from '../lib/t';
 import { parse, zDate } from '../lib/validate';
 import { renderPdf } from '../pdf/render';
 import { reportHtml, type PdfShop } from '../pdf/templates';
 import { REPORTS } from './reports.service';
 
-export async function pdfShop(app: FastifyInstance, tenantId: string): Promise<PdfShop> {
+/**
+ * The shop as documents show it, with its currency. `language` is the language of the document:
+ * the shop's documents language (what customers get) unless the caller asks for another, e.g. the
+ * staff member's own language for reports.
+ */
+export async function pdfShop(app: FastifyInstance, tenantId: string, language?: DocLanguage): Promise<PdfShop> {
   const t = await app.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
   const logo = t.logoFileId ? await app.prisma.fileObject.findFirst({ where: { id: t.logoFileId, tenantId } }) : null;
+  const settings = parseSettings(t.settings);
   return {
     name: t.name,
     address: t.address,
@@ -21,6 +29,8 @@ export async function pdfShop(app: FastifyInstance, tenantId: string): Promise<P
     vatNumber: t.vatNumber,
     crNumber: t.crNumber,
     logoDataUri: await fileDataUri(app, logo),
+    currency: settings.currency,
+    language: language ?? settings.documentLanguage,
   };
 }
 
@@ -30,7 +40,7 @@ export default async function reportsRoutes(app: FastifyInstance) {
     return {
       reports: REPORTS.filter((r) => can(a.perms, r.module, 'view')).map((r) => ({
         key: r.key,
-        title: r.title,
+        title: requestT(r.titleKey),
         group: r.group,
         canExport: can(a.perms, r.module, 'export'),
       })),
@@ -61,7 +71,8 @@ export default async function reportsRoutes(app: FastifyInstance) {
       return buf;
     }
     if (q.format === 'pdf') {
-      const html = reportHtml(await pdfShop(app, a.tenant.id), result.tables, { title: result.title, subtitle: result.subtitle });
+      const lang = requestLang(req);
+      const html = reportHtml(await pdfShop(app, a.tenant.id, lang), result.tables, { title: result.title, subtitle: result.subtitle }, translator(lang));
       const pdf = await renderPdf(html);
       reply.header('Content-Type', 'application/pdf').header('Content-Disposition', `inline; filename="${filename}.pdf"`);
       return pdf;

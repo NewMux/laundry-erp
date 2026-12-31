@@ -3,3 +3,4 @@
 export * from './types';
 export * from './receipt';
 export * from '../barcode';
+export * from './poster';
