@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { parseSettings } from '@laundry/shared';
+import { formatMoney, parseSettings } from '@laundry/shared';
 import { isGoneToken, type PushMessage } from '../lib/push';
 import type { Ctx } from '../lib/service-context';
 
@@ -16,13 +16,14 @@ export interface OrderNotice {
   tenantId: string;
   orderId: string;
   kind: OrderNoticeKind;
-  /** An amount ("BHD 0.500") or a day, for the texts that mention one. */
+  /** Money or a day, for the texts that mention one. */
+  amount?: number;
   extra?: string;
   /** Someone other than the order's customer (the friend who referred them). */
   customerId?: string;
 }
 
-export function notifyOrder(ctx: Ctx, orderId: string, kind: OrderNoticeKind, more: Pick<OrderNotice, 'extra' | 'customerId'> = {}) {
+export function notifyOrder(ctx: Ctx, orderId: string, kind: OrderNoticeKind, more: Pick<OrderNotice, 'amount' | 'extra' | 'customerId'> = {}) {
   ctx.notices?.push({ tenantId: ctx.tenantId, orderId, kind, ...more });
 }
 
@@ -120,13 +121,13 @@ export async function sendOrderNotices(app: FastifyInstance, notices: OrderNotic
       if (!order || !appUserId) continue;
       // A delivery order is announced when it leaves the shop, not when it's ready.
       if (n.kind === 'ready' && order.outbound === 'DELIVERY') continue;
-      const a = parseSettings(order.tenant.settings).customerApp;
+      const { customerApp: a, currency } = parseSettings(order.tenant.settings);
       if (!a.enabled) continue;
       const tokens = await app.prisma.appPushToken.findMany({ where: { appUserId } });
       for (const t of tokens) {
         const shop = t.lang === 'ar' && order.tenant.nameAr ? order.tenant.nameAr : order.tenant.name;
         const no = order.orderNo !== null ? String(order.orderNo) : (order.appRef ?? '');
-        const text = noticeText(n.kind, t.lang, { no, shop, curbside: a.counter && a.curbside && order.outbound === 'COLLECT', extra: n.extra ?? '' });
+        const text = noticeText(n.kind, t.lang, { no, shop, curbside: a.counter && a.curbside && order.outbound === 'COLLECT', extra: n.amount !== undefined ? formatMoney(n.amount, currency, { lang: t.lang === 'ar' ? 'ar' : 'en' }) : (n.extra ?? '') });
         // A friend's order is theirs to see, so that notice opens the laundry only.
         messages.push({ to: t.token, ...text, data: { ...(n.customerId ? {} : { orderId: n.orderId }), laundryId: n.tenantId }, sound: 'default', channelId: 'orders' });
       }

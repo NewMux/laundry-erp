@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { FileObject } from '@prisma/client';
 import { z } from 'zod';
-import { ISSUE_KINDS, REPEAT_DAYS, normalizeMobile, isValidMobile } from '@laundry/shared';
+import { COUNTRY_CODES, ISSUE_KINDS, REPEAT_DAYS, currencyInfo, normalizeMobile, isValidMobile } from '@laundry/shared';
 import { createAppSession, issueOtp, requireAppUser, verifyOtp } from '../lib/app-auth';
 import { scopedDb } from '../lib/context';
 import { AppError } from '../lib/errors';
@@ -11,7 +11,7 @@ import { parse } from '../lib/validate';
 import { referralCodeOf } from './growth.service';
 import { createRepeat, listRepeats } from './repeat.service';
 import { notifyStaff } from './staff-notices';
-import { ORDER_INCLUDE, addressDto, canEscalate, canReport, creditPackageDto, fils, itemLooks, laundryDto, orderDto, packageDto, transactionDto } from './customer-app.dto';
+import { ORDER_INCLUDE, addressDto, canEscalate, canReport, creditPackageDto, itemLooks, laundryDto, minorUnits, orderDto, packageDto, transactionDto } from './customer-app.dto';
 import {
   announceArrival,
   assertWritable,
@@ -59,14 +59,16 @@ export default async function customerAppRoutes(app: FastifyInstance) {
       m.db.customerPackage.findMany({ where: { customerId: m.customer.id }, orderBy: { createdAt: 'desc' } }),
       m.db.customerAddress.findMany({ where: { customerId: m.customer.id }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] }),
     ]);
+    const currency = m.settings.currency;
+    const minor = minorUnits(currency);
     return {
       laundryId: m.tenant.id,
       customerId: customer.id,
-      walletBalance: fils(customer.walletPaid) + fils(customer.walletBonus),
-      walletBonus: fils(customer.walletBonus),
-      packages: packages.filter((p) => p.kind === 'ITEMS').map(packageDto),
+      walletBalance: minor(customer.walletPaid) + minor(customer.walletBonus),
+      walletBonus: minor(customer.walletBonus),
+      packages: packages.filter((p) => p.kind === 'ITEMS').map((p) => packageDto(p, currency)),
       // Older apps ignore this; their balance already includes the credit.
-      creditPackages: packages.filter((p) => p.kind === 'CREDIT').map((p) => creditPackageDto(p)),
+      creditPackages: packages.filter((p) => p.kind === 'CREDIT').map((p) => creditPackageDto(p, currency)),
       addresses: addresses.map(addressDto),
     };
   }
@@ -76,7 +78,7 @@ export default async function customerAppRoutes(app: FastifyInstance) {
     const draft = o ? null : await m.db.order.findFirst({ where: { id: orderId, customerId: m.customer.id, source: 'APP' }, include: ORDER_INCLUDE });
     const found = o ?? draft;
     if (!found) throw new AppError(404, 'not_found', 'Order not found');
-    return orderDto(found, found.payments, await itemLooks(m.db, [found]), app.config.appSecret);
+    return orderDto(found, found.payments, await itemLooks(m.db, [found]), app.config.appSecret, m.settings.currency);
   }
 
   // ── Public ──────────────────────────────────────────────
@@ -129,7 +131,7 @@ export default async function customerAppRoutes(app: FastifyInstance) {
   }
 
   app.get('/market', browsing, async (req) => {
-    const q = parse(z.object({ q: z.string().max(80).optional(), area: z.string().max(40).optional() }), req.query);
+    const q = parse(z.object({ q: z.string().max(80).optional(), area: z.string().max(40).optional(), country: z.enum(COUNTRY_CODES).optional() }), req.query);
     return searchMarket(prisma, q);
   });
 
@@ -261,7 +263,7 @@ export default async function customerAppRoutes(app: FastifyInstance) {
     ]);
     const pay = new Map(payments.map((p) => [p.id, p]));
     const nos = new Map(orders.map((o) => [o.id, o.orderNo]));
-    return txns.map((t) => transactionDto(t, t.paymentId ? pay.get(t.paymentId) : undefined, t.orderId ? nos.get(t.orderId) : null));
+    return txns.map((t) => transactionDto(t, t.paymentId ? pay.get(t.paymentId) : undefined, t.orderId ? nos.get(t.orderId) : null, m.settings.currency));
   });
 
   // Online top-ups need a payment gateway, which isn't connected: top up at the counter.
@@ -298,7 +300,7 @@ export default async function customerAppRoutes(app: FastifyInstance) {
       take: 200,
     });
     const looks = await itemLooks(m.db, orders);
-    return orders.map((o) => orderDto(o, o.payments, looks, app.config.appSecret));
+    return orders.map((o) => orderDto(o, o.payments, looks, app.config.appSecret, m.settings.currency));
   });
 
   app.get('/laundries/:id/orders/:orderId', async (req) => {
@@ -416,24 +418,32 @@ export default async function customerAppRoutes(app: FastifyInstance) {
   const addressSchema = z.object({
     label: z.string().trim().min(1).max(30),
     area: z.string().trim().min(1).max(80),
-    block: z.string().trim().min(1).max(10),
-    road: z.string().trim().min(1).max(10),
-    building: z.string().trim().min(1).max(20),
+    /** Only Bahrain and Kuwait have numbered blocks. */
+    block: z.string().trim().max(20).default(''),
+    /** A road number in Bahrain, a street name or number elsewhere. */
+    road: z.string().trim().min(1).max(80),
+    building: z.string().trim().min(1).max(60),
     flat: z.string().trim().max(20).nullish(),
     notes: z.string().trim().max(200).nullish(),
     geo: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).nullish(),
     isDefault: z.boolean().optional(),
   });
 
+  const readAddress = (m: Member, raw: unknown) => {
+    const a = parse(addressSchema, raw);
+    if (!a.block && currencyInfo(m.settings.currency).country.blocks) throw new AppError(400, 'validation', 'Enter the block');
+    return a;
+  };
+
   app.post('/laundries/:id/addresses', async (req) => {
     const m = await member(req);
-    return addressDto(await saveAddress(m, parse(addressSchema, req.body)));
+    return addressDto(await saveAddress(m, readAddress(m, req.body)));
   });
 
   app.put('/laundries/:id/addresses/:addressId', async (req) => {
     const m = await member(req);
     const { addressId } = parse(z.object({ addressId: z.string().min(1).max(64) }), req.params);
-    return addressDto(await saveAddress(m, { ...parse(addressSchema, req.body), id: addressId }));
+    return addressDto(await saveAddress(m, { ...readAddress(m, req.body), id: addressId }));
   });
 
   app.delete('/laundries/:id/addresses/:addressId', async (req, reply) => {

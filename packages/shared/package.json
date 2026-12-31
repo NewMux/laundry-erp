@@ -8,6 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./locales/en.json": "./locales/en.json",
+    "./locales/ar.json": "./locales/ar.json",
+    "./locales/errors.ar.json": "./locales/errors.ar.json",
     "./print": "./src/print/index.ts"
   },
   "scripts": {

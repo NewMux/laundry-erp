@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { MessageSquareWarning } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { bhd, dateTime } from '../../lib/format';
+import { currencySymbol, dateTime, withCurrency } from '../../lib/format';
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Loading, Modal, PageHeader, Switch, Tabs, Textarea } from '../../components/ui';
 import { useToast } from '../../components/toast';
 
@@ -70,7 +70,7 @@ export default function ProblemsPage() {
                 <p dir="auto" className="border-s-2 border-slate-200 ps-3 text-sm text-slate-600">
                   {i.repliedBy && <span className="font-medium">{i.repliedBy}: </span>}
                   {i.reply}
-                  {i.credit > 0 && ` (${t('problems.credited', { amount: bhd(i.credit) })})`}
+                  {i.credit > 0 && ` (${t('problems.credited', { amount: withCurrency(i.credit) })})`}
                 </p>
               )}
               {!i.resolvedAt && !readOnly && can('customers', 'edit') && (
@@ -104,7 +104,7 @@ export default function ProblemsPage() {
             <Textarea dir="auto" rows={3} maxLength={500} value={v.reply} onChange={(e) => setV({ ...v, reply: e.target.value })} />
           </Field>
           {can('wallet', 'edit') && (
-            <Field label={t('problems.credit')} hint={t('problems.creditHint')}>
+            <Field label={t('problems.credit', { currency: currencySymbol() })} hint={t('problems.creditHint')}>
               <Input inputMode="decimal" className="w-32" placeholder="0.000" value={v.credit} onChange={(e) => setV({ ...v, credit: e.target.value.replace(/[^\d.]/g, '') })} />
             </Field>
           )}

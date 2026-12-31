@@ -28,6 +28,8 @@ export interface AuthUser {
   email: string | null;
   isSuperAdmin: boolean;
   employeeId: string | null;
+  /** The user's own screen language; null follows the device. */
+  language: 'en' | 'ar' | null;
 }
 
 export interface AuthContext {
@@ -124,6 +126,7 @@ async function authFor(prisma: PrismaClient, token: string | undefined, isApp: b
       email: user.email,
       isSuperAdmin: user.isSuperAdmin,
       employeeId: user.employeeId,
+      language: user.language === 'ar' || user.language === 'en' ? user.language : null,
     },
     tenant,
     settings,

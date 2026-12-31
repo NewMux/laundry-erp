@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
-import { MAX_REPEATS, addDays, bhDate, daysBetween, fmtDate } from '@laundry/shared';
+import { MAX_REPEATS, addDays, bhDate, daysBetween, fmtDate, parseSettings } from '@laundry/shared';
+import { inShop } from '../lib/request-context';
 import { AppError } from '../lib/errors';
 import { subscriptionInfo } from '../lib/subscription';
 import { assertWritable, memberOf, placeOrder, type AppLine, type Member } from './customer-app.service';
@@ -97,23 +98,26 @@ export async function runRepeatOrders(app: FastifyInstance, today = bhDate()): P
       continue;
     }
     const day = fmtDate(on);
-    try {
-      const m = await memberOf(app.prisma, r.customer.appUser, r.tenantId);
-      assertWritable(m);
-      const id = await placeWithDelivery(m, r.id, b, on);
-      await app.prisma.repeatOrder.update({ where: { id: r.id }, data: { nextOn: addDays(on, r.everyDays), problem: null } });
-      placed++;
-      const o = await m.db.order.findFirstOrThrow({ where: { id }, select: { appRef: true } });
-      await notifyStaff(app, r.tenantId, 'new_order', { name: r.customer.name, no: o.appRef ?? '' }, { any: [['pos', 'create'], ['tracking', 'edit']] }, { orderId: id });
-      await sendOrderNotices(app, [{ tenantId: r.tenantId, orderId: id, kind: 'repeat_placed', extra: day }]);
-    } catch (e) {
-      if (!(e instanceof AppError) || e.statusCode >= 500) {
-        app.log.error({ err: e, repeat: r.id }, 'repeat order failed');
-        continue; // Tried again on the next run.
+    const user = r.customer.appUser;
+    await inShop(parseSettings(r.tenant.settings).currency, async () => {
+      try {
+        const m = await memberOf(app.prisma, user, r.tenantId);
+        assertWritable(m);
+        const id = await placeWithDelivery(m, r.id, b, on);
+        await app.prisma.repeatOrder.update({ where: { id: r.id }, data: { nextOn: addDays(on, r.everyDays), problem: null } });
+        placed++;
+        const o = await m.db.order.findFirstOrThrow({ where: { id }, select: { appRef: true } });
+        await notifyStaff(app, r.tenantId, 'new_order', { name: r.customer.name, no: o.appRef ?? '' }, { any: [['pos', 'create'], ['tracking', 'edit']] }, { orderId: id });
+        await sendOrderNotices(app, [{ tenantId: r.tenantId, orderId: id, kind: 'repeat_placed', extra: day }]);
+      } catch (e) {
+        if (!(e instanceof AppError) || e.statusCode >= 500) {
+          app.log.error({ err: e, repeat: r.id }, 'repeat order failed');
+          return; // Tried again on the next run.
+        }
+        await app.prisma.repeatOrder.update({ where: { id: r.id }, data: { nextOn: addDays(on, r.everyDays), problem: e.code } });
+        await sendOrderNotices(app, [{ tenantId: r.tenantId, orderId: b.fromOrderId, kind: 'repeat_failed', extra: day }]);
       }
-      await app.prisma.repeatOrder.update({ where: { id: r.id }, data: { nextOn: addDays(on, r.everyDays), problem: e.code } });
-      await sendOrderNotices(app, [{ tenantId: r.tenantId, orderId: b.fromOrderId, kind: 'repeat_failed', extra: day }]);
-    }
+    });
   }
   return placed;
 }

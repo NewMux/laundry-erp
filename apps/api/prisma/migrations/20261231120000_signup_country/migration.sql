@@ -1,0 +1,1 @@
+ALTER TABLE "SignupRequest" ADD COLUMN "country" TEXT NOT NULL DEFAULT 'BH';

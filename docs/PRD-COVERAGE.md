@@ -135,7 +135,7 @@ The PRD says V1 is accepted when these pass **on a real laundry test account**. 
 | A4 PDFs server-side | Done | Chromium via playwright-core |
 | HTTPS, hashed passwords, API-enforced RBAC, session timeout | Done | HTTPS terminates at Coolify/Caddy; see [ARCHITECTURE.md](ARCHITECTURE.md#authentication-and-authorisation) |
 | Coolify on Hetzner; daily automated backups to Storage Box | Done (tested locally) | Dockerfile + compose; backup and restore verified against a local restic repository. The real Storage Box needs your credentials. |
-| Asia/Bahrain dates; money in 3-decimal decimals | Done | Business dates are strings; `Decimal(12,3)` |
+| Dates on the shop's clock; money in 3-decimal decimals | Done | Business dates are strings; `Decimal(12,3)` |
 | Export all tenant data to Excel | Done | Owner only · wf *exports all shop data for the owner only* |
 
 ## §5 Out of scope: left ready

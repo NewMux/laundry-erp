@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { areaById, formatMobile, whatsappLink, type ListingContent, type ListingStatus } from '@laundry/shared';
+import { CURRENCIES, areaById, formatMobile, whatsappLink, type ListingContent, type ListingStatus } from '@laundry/shared';
 import { api } from '../../lib/api';
 import { date } from '../../lib/format';
 import { Badge, Button, Card, ErrorBox, Field, Loading, Modal, Textarea } from '../../components/ui';
@@ -13,11 +13,12 @@ type Data = {
   listings: Listing[];
   reviews: { id: string; shop: string; rating: number; comment: string; hidden: boolean; reports: number; createdAt: string }[];
   closing: { id: string; name: string; phone: string | null; closeRequestedAt: string }[];
-  requests: { id: string; shopName: string; ownerName: string; phone: string; area: string | null; createdAt: string }[];
+  requests: { id: string; shopName: string; ownerName: string; phone: string; country: string; area: string | null; createdAt: string }[];
 };
 
 export const useMarketplaceAdmin = () => useQuery({ queryKey: ['platform-marketplace'], queryFn: () => api.get<Data>('/api/platform/marketplace') });
 
+const countryName = (id: string) => Object.values(CURRENCIES).find((c) => c.country.iso === id)?.country.name.en ?? id;
 const areaName = (id: string) => areaById(id)?.en ?? id;
 
 function Content({ title, c }: { title: string; c: ListingContent }) {
@@ -133,7 +134,7 @@ export function MarketplaceAdmin() {
                 <a className="text-brand-700 underline" href={whatsappLink(r.phone, '')} target="_blank" rel="noopener">
                   {formatMobile(r.phone)}
                 </a>
-                {r.area && ` · ${areaName(r.area)}`} · {date(r.createdAt)}
+                {` · ${countryName(r.country)}`}{r.area && ` · ${areaName(r.area)}`} · {date(r.createdAt)}
               </span>
               <Button size="sm" variant="secondary" onClick={() => handled.mutate(r.id)}>
                 {t('admin.markDone')}

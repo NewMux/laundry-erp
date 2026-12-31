@@ -39,7 +39,7 @@ test('AC1 — 7-item order with the picture grid, receipt and 7 tags printed in 
   await page.getByLabel('Customer mobile').fill('33112233');
   await page.getByLabel('Customer mobile').press('Enter');
   await expect(page.getByRole('button', { name: 'Change' })).toBeVisible();
-  await expect(page.getByText('Ahmed Al-Khalifa')).toBeVisible();
+  await expect(page.getByText('Ahmed Al-Mannai')).toBeVisible();
   // Pick by picture only: 3 thobes, 2 ghutras, 1 shirt, 1 trousers.
   for (const item of ['Thobe', 'Thobe', 'Thobe', 'Ghutra', 'Ghutra', 'Shirt', 'Trousers']) {
     await page.getByRole('button', { name: new RegExp(`^${item}`) }).first().click();
@@ -57,7 +57,7 @@ test('AC1 — 7-item order with the picture grid, receipt and 7 tags printed in 
   const docs = await printed(page);
   const receipt = docs.find((d) => d.includes('TAX INVOICE'))!;
   expect(receipt).toContain(`#${orderNo}`);
-  expect(receipt).toContain('Ahmed Al-Khalifa');
+  expect(receipt).toContain('Ahmed Al-Mannai');
   const tags = docs.find((d) => d.includes('class="tag"'))!;
   expect(tags.match(/class="tag"/g)).toHaveLength(7);
   expect(tags).toContain('7/7');

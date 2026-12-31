@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { AREAS, MAX_OFFERS, listingContentSchema, offerSchema, parseListing, parseSettings } from '@laundry/shared';
+import { MAX_OFFERS, areasOf, currencyInfo, listingContentSchema, offerSchema, parseListing, parseSettings } from '@laundry/shared';
 import { audit, perm, requireTenant } from '../lib/context';
 import { AppError, notFound } from '../lib/errors';
 import { parse } from '../lib/validate';
@@ -27,7 +27,7 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
       offers,
       rating: ratings.get(a.tenant.id) ?? { average: 0, count: 0 },
       reviews: reviews.map((r) => ({ id: r.id, name: reviewerName(r.customer.name), rating: r.rating, comment: r.comment, reply: r.reply, hidden: r.hidden, createdAt: r.createdAt })),
-      areas: AREAS,
+      areas: areasOf(currencyInfo(a.settings.currency).country.iso),
     };
   });
 
@@ -38,6 +38,8 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
     if (body.enabled && !parseSettings(a.tenant.settings).customerApp.enabled) {
       throw new AppError(409, 'APP_OFF', 'Turn on the customer app first, so people who find you can order');
     }
+    const here = new Set(areasOf(currencyInfo(a.settings.currency).country.iso).map((x) => x.id));
+    if (![body.content.area, ...body.content.serves].every((x) => here.has(x))) throw new AppError(400, 'WRONG_AREA', 'Choose areas in your country');
     const db = app.tdb(req);
     const before = await db.marketListing.findFirst();
     const draft = JSON.stringify(body.content);
@@ -58,7 +60,7 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
     const a = requireTenant(req);
     const body = parse(offerSchema, req.body);
     const db = app.tdb(req);
-    if ((await db.offer.count()) >= MAX_OFFERS) throw new AppError(409, 'TOO_MANY', `You can have up to ${MAX_OFFERS} offers. Delete an old one first`);
+    if ((await db.offer.count()) >= MAX_OFFERS) throw new AppError(409, 'TOO_MANY', `You can have up to ${MAX_OFFERS} offers. Delete an old one first`, undefined, { key: 'TOO_MANY_OFFERS', params: { max: MAX_OFFERS } });
     return { offer: await db.offer.create({ data: { ...body, tenantId: a.tenant.id } }) };
   });
 

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { WEEKDAYS } from '@laundry/shared';
+import { CURRENCY_CODES, DOC_LANGUAGES, WEEKDAYS } from '@laundry/shared';
 import { AppError } from '../lib/errors';
 import { verifyTurnstile } from '../lib/captcha';
 import { createSession, trustDevice } from '../lib/session';
@@ -41,6 +41,9 @@ export const signupSchema = z.object({
     password: z.string().min(8).max(200),
   }),
   template: z.enum(['standard', 'dry_cleaner', 'empty']).default('standard'),
+  /** The shop's currency; its country's VAT rate applies unless vatRate is given. */
+  currency: z.enum(CURRENCY_CODES).default('BHD'),
+  documentLanguage: z.enum(DOC_LANGUAGES).default('en'),
   vatRate: z.number().min(0).max(100).optional(),
   /** Turnstile token from the signup page; required only when the bot check is on. */
   captchaToken: z.string().max(4096).optional(),
@@ -96,6 +99,8 @@ export default async function onboardingRoutes(app: FastifyInstance) {
       email: body.shop.email ?? null,
       workingHours: body.shop.workingHours,
       template: body.template,
+      currency: body.currency,
+      documentLanguage: body.documentLanguage,
       owner: { name: body.owner.name, username: body.owner.username, email: body.owner.email ?? null, password: body.owner.password },
       settings: body.vatRate !== undefined ? { vatRate: body.vatRate } : undefined,
     });

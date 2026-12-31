@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { builtInName } from '../../lib/format';
 import { Delete, KeyRound, UserRound } from 'lucide-react';
 import clsx from 'clsx';
 import { api } from '../../lib/api';
 import { SALES_EMAIL } from '../../lib/contact';
+import { LanguageToggle } from '../../components/LanguageToggle';
 import { Button, ErrorBox, Field, Input } from '../../components/ui';
 
 const SHOP_KEY = 'lms.shopCode';
@@ -60,7 +62,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-brand-950 p-4">
+    <div className="relative flex min-h-full items-center justify-center bg-brand-950 p-4">
+      <LanguageToggle className="absolute end-4 top-4 text-brand-100 hover:bg-white/10" />
       <div className="w-full max-w-md">
         <div className="mb-6 text-center text-white">
           <img src="/brand/lockup-dark.png" alt={t('shell.productName')} className="mx-auto mb-3 h-36 w-auto" draggable={false} />
@@ -157,13 +160,13 @@ function PinLogin({ users, onDone, onPassword }: { users: { id: string; name: st
         <p className="mb-4 text-sm text-slate-500">{t('auth.choosePin')}</p>
         <div className="grid grid-cols-2 gap-2">
           {users.map((u) => (
-            <button key={u.id} onClick={() => setUser(u)} className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-left hover:border-brand-300 hover:bg-brand-50">
+            <button key={u.id} onClick={() => setUser(u)} className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-start hover:border-brand-300 hover:bg-brand-50">
               <div className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-100">
                 <UserRound className="size-5 text-slate-600" />
               </div>
               <div className="min-w-0">
                 <div className="truncate text-sm font-semibold bidi">{u.name}</div>
-                <div className="truncate text-xs text-slate-500">{u.role}</div>
+                <div className="truncate text-xs text-slate-500">{builtInName(t, 'roles', u.role)}</div>
               </div>
             </button>
           ))}

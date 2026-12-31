@@ -17,10 +17,11 @@ import {
 import { scopedDb } from '../lib/context';
 import { AppError } from '../lib/errors';
 import { num } from '../lib/prisma';
+import { enterShop } from '../lib/request-context';
 import type { Ctx } from '../lib/service-context';
 import { subscriptionInfo } from '../lib/subscription';
 import type { TenantDb, TenantTx } from '../lib/tenant-db';
-import { appIcon } from './customer-app.dto';
+import { appIcon, minorUnits } from './customer-app.dto';
 import { checkCode, type CodeProblem, type CodeResult } from './growth.service';
 import { lockCustomer } from './wallet.service';
 import { cancelOrder, createOrder, priceOrder, type OrderInput, type OrderLineInput, type PricedOrder } from './orders.service';
@@ -54,6 +55,7 @@ function appCtx(tenant: Tenant, settings: TenantSettings, user: AppUser, custome
 function assertOpen(tenant: Tenant | null): asserts tenant is Tenant {
   if (!tenant) throw new AppError(404, 'not_found', 'No laundry with that code');
   const settings = parseSettings(tenant.settings);
+  enterShop(settings.currency);
   if (!settings.customerApp.enabled || subscriptionInfo(tenant).state === 'SUSPENDED') {
     throw new AppError(404, 'not_found', 'No laundry with that code');
   }
@@ -180,8 +182,9 @@ export async function quote(m: Member, q: QuoteInput, notes?: string | null): Pr
   }
 }
 
-/** The app's PricedOrder (fils), for the live total at checkout. */
+/** The app's PricedOrder (minor units of the shop's currency), for the live total at checkout. */
 export async function pricedDto(m: Member, q: Quote, handover: Handover) {
+  const minor = minorUnits(m.settings.currency);
   const items = await m.db.itemType.findMany({ where: { id: { in: q.priced.lines.map((l) => l.input.itemTypeId) } }, select: { id: true, imageKey: true, nameAr: true } });
   const byId = new Map(items.map((i) => [i.id, i]));
   const t = q.priced.totals;
@@ -192,24 +195,24 @@ export async function pricedDto(m: Member, q: Quote, handover: Handover) {
       icon: appIcon(byId.get(l.input.itemTypeId)?.imageKey),
       service: l.input.serviceTypeId,
       quantity: l.input.quantity,
-      unitPrice: toFils(l.unitPrice),
+      unitPrice: minor(l.unitPrice),
       coveredByPackage: l.coveredByPackage ? l.input.quantity : 0,
       packageUse: l.input.customerPackageId ? [{ packageId: l.input.customerPackageId, count: l.input.quantity }] : [],
-      lineTotal: toFils(l.net),
+      lineTotal: minor(l.net),
       ...(l.input.notes ? { note: l.input.notes } : {}),
     })),
     totals: {
-      subtotal: toFils(t.subtotal) - toFils(t.lineDiscountTotal),
-      expressFee: toFils(t.expressSurcharge),
-      driverFee: toFils(t.serviceCharge),
-      discount: toFils(t.discountTotal),
-      taxable: toFils(t.netAmount),
-      vat: toFils(t.vatAmount),
-      total: toFils(t.total),
+      subtotal: minor(t.subtotal) - minor(t.lineDiscountTotal),
+      expressFee: minor(t.expressSurcharge),
+      driverFee: minor(t.serviceCharge),
+      discount: minor(t.discountTotal),
+      taxable: minor(t.netAmount),
+      vat: minor(t.vatAmount),
+      total: minor(t.total),
     },
     vatBps: Math.round(m.settings.vatRate * 100),
     express: q.input.express,
-    ...(q.code ? { code: q.code.ok ? { code: q.code.code, ok: true } : { code: q.code.code, ok: false, reason: q.code.reason, ...(q.code.minOrder ? { minOrder: toFils(q.code.minOrder) } : {}) } } : {}),
+    ...(q.code ? { code: q.code.ok ? { code: q.code.code, ok: true } : { code: q.code.code, ok: false, reason: q.code.reason, ...(q.code.minOrder ? { minOrder: minor(q.code.minOrder) } : {}) } } : {}),
     handover: { inbound: handover.inbound === 'PICKUP' ? 'pickup' : 'dropoff', outbound: handover.outbound === 'DELIVERY' ? 'delivery' : 'collect' },
   };
 }
@@ -302,7 +305,8 @@ export async function placeOrder(m: Member, input: PlaceInput) {
   }
 
   const total = q.priced.totals.total;
-  if (input.expectedTotal !== undefined && input.expectedTotal !== null && input.expectedTotal !== toFils(total)) {
+  // The app sends the total it showed, in minor units of the shop's currency.
+  if (input.expectedTotal !== undefined && input.expectedTotal !== null && input.expectedTotal !== minorUnits(m.settings.currency)(total)) {
     throw new AppError(409, 'price_changed', 'The price changed since you reviewed it');
   }
   if (method === 'WALLET' && toFils(num(m.customer.walletPaid)) + toFils(num(m.customer.walletBonus)) < toFils(total)) {

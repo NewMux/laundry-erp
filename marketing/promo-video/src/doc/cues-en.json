@@ -1,0 +1,589 @@
+{
+ "lead": 1.5,
+ "frames": {
+  "for": 43,
+  "laundries": 89,
+  "paper": 121,
+  "memory": 149,
+  "trust": 182,
+  "worked": 211,
+  "until": 245,
+  "cities": 261,
+  "grew": 273,
+  "now": 297,
+  "tickets": 367,
+  "shirts": 403,
+  "missing": 425,
+  "phones": 449,
+  "ringing": 470,
+  "debts": 511,
+  "notebook": 528,
+  "cash": 557,
+  "adds": 583,
+  "night": 619,
+  "question": 698,
+  "where": 733,
+  "this": 782,
+  "counter": 828,
+  "seven": 859,
+  "each": 924,
+  "barcode": 962,
+  "every": 989,
+  "nothing": 1037,
+  "moment": 1087,
+  "message": 1161,
+  "driver": 1184,
+  "live": 1221,
+  "nobody": 1248,
+  "money": 1293,
+  "prepaid": 1322,
+  "packages": 1358,
+  "statements": 1382,
+  "vat": 1409,
+  "closes": 1447,
+  "fils": 1483,
+  "arabic": 1536,
+  "english": 1567,
+  "six": 1589,
+  "system": 1639,
+  "gulf": 1669,
+  "ghassla": 1713,
+  "book": 1740
+ },
+ "speechEnd": 59.46,
+ "total": 1919,
+ "groups": [
+  {
+   "text": "For a hundred years",
+   "from": 45,
+   "to": 91,
+   "serif": false,
+   "reveal": [
+    0,
+    5,
+    10,
+    19
+   ]
+  },
+  {
+   "text": "laundries ran on paper",
+   "from": 91,
+   "to": 146,
+   "serif": false,
+   "reveal": [
+    0,
+    16,
+    21,
+    32
+   ]
+  },
+  {
+   "text": "on memory",
+   "from": 146,
+   "to": 175,
+   "serif": false,
+   "reveal": [
+    0,
+    5
+   ]
+  },
+  {
+   "text": "and on trust",
+   "from": 175,
+   "to": 213,
+   "serif": true,
+   "reveal": [
+    0,
+    4,
+    9
+   ]
+  },
+  {
+   "text": "It worked",
+   "from": 213,
+   "to": 247,
+   "serif": false,
+   "reveal": [
+    0,
+    5
+   ]
+  },
+  {
+   "text": "Until the cities grew",
+   "from": 247,
+   "to": 299,
+   "serif": true,
+   "reveal": [
+    0,
+    10,
+    16,
+    28
+   ]
+  },
+  {
+   "text": "Now it's hundreds",
+   "from": 299,
+   "to": 332,
+   "serif": false,
+   "reveal": [
+    0,
+    10,
+    20
+   ]
+  },
+  {
+   "text": "of orders a day",
+   "from": 332,
+   "to": 369,
+   "serif": false,
+   "reveal": [
+    0,
+    3,
+    12,
+    15
+   ]
+  },
+  {
+   "text": "Paper tickets",
+   "from": 369,
+   "to": 405,
+   "serif": false,
+   "reveal": [
+    0,
+    12
+   ]
+  },
+  {
+   "text": "Shirts that go missing",
+   "from": 405,
+   "to": 451,
+   "serif": false,
+   "reveal": [
+    0,
+    12,
+    17,
+    22
+   ]
+  },
+  {
+   "text": "Phones that never",
+   "from": 451,
+   "to": 482,
+   "serif": false,
+   "reveal": [
+    0,
+    14,
+    21
+   ]
+  },
+  {
+   "text": "stop ringing",
+   "from": 482,
+   "to": 513,
+   "serif": false,
+   "reveal": [
+    0,
+    11
+   ]
+  },
+  {
+   "text": "Debts in a notebook",
+   "from": 513,
+   "to": 553,
+   "serif": false,
+   "reveal": [
+    0,
+    10,
+    14,
+    17
+   ]
+  },
+  {
+   "text": "and a cash drawer",
+   "from": 553,
+   "to": 578,
+   "serif": false,
+   "reveal": [
+    0,
+    2,
+    6,
+    15
+   ]
+  },
+  {
+   "text": "that never adds up",
+   "from": 578,
+   "to": 621,
+   "serif": false,
+   "reveal": [
+    0,
+    7,
+    18,
+    24
+   ]
+  },
+  {
+   "text": "And every night",
+   "from": 621,
+   "to": 657,
+   "serif": false,
+   "reveal": [
+    0,
+    10,
+    19
+   ]
+  },
+  {
+   "text": "the owner asks",
+   "from": 657,
+   "to": 685,
+   "serif": false,
+   "reveal": [
+    0,
+    5,
+    14
+   ]
+  },
+  {
+   "text": "the same question",
+   "from": 685,
+   "to": 735,
+   "serif": false,
+   "reveal": [
+    0,
+    6,
+    15
+   ]
+  },
+  {
+   "text": "where did it all go?",
+   "from": 735,
+   "to": 776,
+   "serif": true,
+   "reveal": [
+    0,
+    4,
+    7,
+    11,
+    18
+   ]
+  },
+  {
+   "text": "This is Ghassla",
+   "from": 784,
+   "to": 830,
+   "serif": true,
+   "reveal": [
+    0,
+    15,
+    19
+   ]
+  },
+  {
+   "text": "At the counter",
+   "from": 830,
+   "to": 861,
+   "serif": false,
+   "reveal": [
+    0,
+    5,
+    7
+   ]
+  },
+  {
+   "text": "seven pieces take",
+   "from": 861,
+   "to": 891,
+   "serif": false,
+   "reveal": [
+    0,
+    10,
+    24
+   ]
+  },
+  {
+   "text": "a few taps",
+   "from": 891,
+   "to": 926,
+   "serif": false,
+   "reveal": [
+    0,
+    4,
+    11
+   ]
+  },
+  {
+   "text": "Each one gets",
+   "from": 926,
+   "to": 950,
+   "serif": false,
+   "reveal": [
+    0,
+    9,
+    17
+   ]
+  },
+  {
+   "text": "its own barcode",
+   "from": 950,
+   "to": 991,
+   "serif": false,
+   "reveal": [
+    0,
+    7,
+    14
+   ]
+  },
+  {
+   "text": "Every step is scanned",
+   "from": 991,
+   "to": 1039,
+   "serif": false,
+   "reveal": [
+    0,
+    12,
+    21,
+    26
+   ]
+  },
+  {
+   "text": "so nothing gets lost",
+   "from": 1039,
+   "to": 1088,
+   "serif": true,
+   "reveal": [
+    0,
+    7,
+    19,
+    26
+   ]
+  },
+  {
+   "text": "The moment",
+   "from": 1089,
+   "to": 1103,
+   "serif": false,
+   "reveal": [
+    0,
+    5
+   ]
+  },
+  {
+   "text": "an order is ready",
+   "from": 1103,
+   "to": 1136,
+   "serif": false,
+   "reveal": [
+    0,
+    6,
+    12,
+    17
+   ]
+  },
+  {
+   "text": "the customer gets a message",
+   "from": 1136,
+   "to": 1186,
+   "serif": false,
+   "reveal": [
+    0,
+    3,
+    18,
+    24,
+    27
+   ]
+  },
+  {
+   "text": "and follows the driver",
+   "from": 1186,
+   "to": 1223,
+   "serif": false,
+   "reveal": [
+    0,
+    4,
+    15,
+    18
+   ]
+  },
+  {
+   "text": "live",
+   "from": 1223,
+   "to": 1248,
+   "serif": true,
+   "reveal": [
+    0
+   ]
+  },
+  {
+   "text": "Nobody has to call",
+   "from": 1250,
+   "to": 1295,
+   "serif": false,
+   "reveal": [
+    0,
+    14,
+    20,
+    24
+   ]
+  },
+  {
+   "text": "And the money?",
+   "from": 1295,
+   "to": 1323,
+   "serif": true,
+   "reveal": [
+    0,
+    5,
+    8
+   ]
+  },
+  {
+   "text": "Prepaid wallets",
+   "from": 1324,
+   "to": 1360,
+   "serif": false,
+   "reveal": [
+    0,
+    15
+   ]
+  },
+  {
+   "text": "Packages",
+   "from": 1360,
+   "to": 1384,
+   "serif": false,
+   "reveal": [
+    0
+   ]
+  },
+  {
+   "text": "Statements",
+   "from": 1384,
+   "to": 1411,
+   "serif": false,
+   "reveal": [
+    0
+   ]
+  },
+  {
+   "text": "VAT",
+   "from": 1411,
+   "to": 1448,
+   "serif": false,
+   "reveal": [
+    0
+   ]
+  },
+  {
+   "text": "The day closes",
+   "from": 1449,
+   "to": 1485,
+   "serif": false,
+   "reveal": [
+    0,
+    2,
+    12
+   ]
+  },
+  {
+   "text": "down to the last fils",
+   "from": 1485,
+   "to": 1538,
+   "serif": true,
+   "reveal": [
+    0,
+    10,
+    13,
+    19,
+    29
+   ]
+  },
+  {
+   "text": "In Arabic and English",
+   "from": 1538,
+   "to": 1591,
+   "serif": false,
+   "reveal": [
+    0,
+    5,
+    24,
+    31
+   ]
+  },
+  {
+   "text": "In six currencies",
+   "from": 1591,
+   "to": 1640,
+   "serif": false,
+   "reveal": [
+    0,
+    7,
+    16
+   ]
+  },
+  {
+   "text": "One system",
+   "from": 1641,
+   "to": 1671,
+   "serif": true,
+   "reveal": [
+    0,
+    7
+   ]
+  },
+  {
+   "text": "for the whole Gulf",
+   "from": 1671,
+   "to": 1715,
+   "serif": true,
+   "reveal": [
+    0,
+    2,
+    8,
+    18
+   ]
+  },
+  {
+   "text": "Ghassla",
+   "from": 1715,
+   "to": 1740,
+   "serif": true,
+   "reveal": [
+    0
+   ]
+  },
+  {
+   "text": "Book a demo",
+   "from": 1742,
+   "to": 1769,
+   "serif": false,
+   "reveal": [
+    0,
+    5,
+    7
+   ]
+  },
+  {
+   "text": "the link",
+   "from": 1770,
+   "to": 1785,
+   "serif": false,
+   "reveal": [
+    0,
+    3
+   ]
+  },
+  {
+   "text": "is in the bio",
+   "from": 1785,
+   "to": 1829,
+   "serif": false,
+   "reveal": [
+    0,
+    4,
+    7,
+    10
+   ]
+  }
+ ]
+}

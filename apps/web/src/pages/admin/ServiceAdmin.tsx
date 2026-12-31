@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { addMonths, bhMonth, formatMobile } from '@laundry/shared';
+import { addMonths, bhMonth, formatMobile, formatMoney, type CurrencyCode } from '@laundry/shared';
 import { api } from '../../lib/api';
-import { bhd, date } from '../../lib/format';
+import { currentLang } from '../../i18n';
+import { date } from '../../lib/format';
 import { Badge, Button, Card, ErrorBox, Field, Loading, Modal, Select, Textarea } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { monthName } from '../settings/FeesSettings';
@@ -120,10 +121,11 @@ export function ServiceAdmin() {
 
 interface Fees {
   ended: boolean;
-  total: number;
-  paid: number;
-  laundries: { tenantId: string; name: string; terms: { percent: number; on: 'MARKET' | 'APP' }; orders: number; fee: number; paidAt: string | null; paidAmount: number | null }[];
+  totals: { currency: CurrencyCode; total: number; paid: number }[];
+  laundries: { tenantId: string; name: string; currency: CurrencyCode; terms: { percent: number; on: 'MARKET' | 'APP' }; orders: number; fee: number; paidAt: string | null; paidAmount: number | null }[];
 }
+
+const inCurrency = (v: number, c: CurrencyCode) => formatMoney(v, c, { lang: currentLang() });
 
 /** Ghassla's income from fees, month by month. */
 export function FeesAdmin() {
@@ -180,7 +182,7 @@ export function FeesAdmin() {
                     {l.terms.percent}% · {t(`fees.on.${l.terms.on}`)}
                   </td>
                   <td className="num">{l.orders}</td>
-                  <td className="num font-semibold">{bhd(l.fee)}</td>
+                  <td className="num font-semibold">{inCurrency(l.fee, l.currency)}</td>
                   <td>
                     {l.paidAt ? (
                       <span className="flex items-center gap-2">
@@ -197,11 +199,13 @@ export function FeesAdmin() {
                   </td>
                 </tr>
               ))}
-              <tr className="font-semibold">
-                <td colSpan={3}>{t('fees.total', { paid: bhd(q.data.paid) })}</td>
-                <td className="num">{bhd(q.data.total)}</td>
-                <td />
-              </tr>
+              {q.data.totals.map((x) => (
+                <tr key={x.currency} className="font-semibold">
+                  <td colSpan={3}>{t('fees.total', { paid: inCurrency(x.paid, x.currency) })}</td>
+                  <td className="num">{inCurrency(x.total, x.currency)}</td>
+                  <td />
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

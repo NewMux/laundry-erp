@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { DISCOUNT_TYPES } from './enums';
 import { slotInstant } from './handover';
+import { roundMoney } from './money';
+import type { CurrencyCode } from './currency';
 
 /** How late an order may be before the on-time promise counts it. */
 export const LATE_GRACE_MS = 30 * 60 * 1000;
@@ -33,9 +35,9 @@ export const promoSchema = z
   .object({
     code: z.string().max(40).transform(cleanCode).refine((c) => c.length >= 3, 'Use at least 3 letters or numbers'),
     kind: z.enum(DISCOUNT_TYPES),
-    value: z.number().positive().max(1000),
-    maxDiscount: z.number().positive().max(1000).nullable().default(null),
-    minOrder: z.number().min(0).max(1000).default(0),
+    value: z.number().positive().max(10_000),
+    maxDiscount: z.number().positive().max(10_000).nullable().default(null),
+    minOrder: z.number().min(0).max(10_000).default(0),
     firstOrderOnly: z.boolean().default(false),
     maxUses: z.number().int().min(1).max(100000).nullable().default(null),
     endsOn: day.nullable().default(null),
@@ -45,7 +47,7 @@ export const promoSchema = z
 export type PromoInput = z.infer<typeof promoSchema>;
 
 /** Ghassla's fee on a delivered order: a share of its value before VAT and without the driver charge. */
-export function commissionOf(o: { netAmount: number; driverFee: number; vatRate: number; vatIncluded: boolean }, percent: number): number {
+export function commissionOf(o: { netAmount: number; driverFee: number; vatRate: number; vatIncluded: boolean }, percent: number, currency?: CurrencyCode): number {
   const driver = o.vatIncluded ? o.driverFee / (1 + o.vatRate / 100) : o.driverFee;
-  return Math.max(0, Math.round((o.netAmount - driver) * percent * 10) / 1000);
+  return Math.max(0, roundMoney(((o.netAmount - driver) * percent) / 100, currency));
 }

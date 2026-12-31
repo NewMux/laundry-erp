@@ -6,8 +6,11 @@ function chromium(): string | undefined {
   try {
     const dirs = fs.readdirSync('/opt/pw-browsers').filter((d) => d.startsWith('chromium-'));
     for (const d of dirs) {
-      const p = `/opt/pw-browsers/${d}/chrome-linux/chrome`;
-      if (fs.existsSync(p)) return p;
+      // Newer Chromium builds unpack to chrome-linux64.
+      for (const sub of ['chrome-linux', 'chrome-linux64']) {
+        const p = `/opt/pw-browsers/${d}/${sub}/chrome`;
+        if (fs.existsSync(p)) return p;
+      }
     }
   } catch {
     /* not in the dev container */

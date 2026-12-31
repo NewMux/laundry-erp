@@ -1,11 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { MAX_PROMOS, can, formatBhd, promoSchema } from '@laundry/shared';
+import { MAX_PROMOS, can, currencyInfo, promoSchema } from '@laundry/shared';
 import { audit, perm, requireTenant } from '../lib/context';
 import { AppError, forbidden, notFound } from '../lib/errors';
 import { num } from '../lib/prisma';
 import { ctxOf } from '../lib/service-context';
-import { parse } from '../lib/validate';
+import { parse, zMoney } from '../lib/validate';
 import { feeTerms, feesByMonth } from './growth.service';
 import { notifyOrder } from './order-notices';
 import { applyWalletDelta } from './wallet.service';
@@ -44,7 +44,9 @@ export default async function growthRoutes(app: FastifyInstance) {
   app.post('/issues/:id/answer', { preHandler: perm('customers', 'edit') }, async (req) => {
     const a = requireTenant(req);
     const { id } = parse(idParam, req.params);
-    const body = parse(z.object({ reply: z.string().trim().min(2).max(500), credit: z.number().min(0).max(100).default(0), resolve: z.boolean().default(true) }), req.body);
+    const body = parse(z.object({ reply: z.string().trim().min(2).max(500), credit: zMoney.default(0), resolve: z.boolean().default(true) }), req.body);
+    // About 100 dinars: more than that is a typing mistake.
+    if (body.credit > 100 * currencyInfo(a.settings.currency).scale) throw new AppError(400, 'CREDIT_TOO_HIGH', 'That is too much credit for one answer');
     if (body.credit > 0 && !can(a.perms, 'wallet', 'edit')) throw forbidden('You may not give wallet credit');
     const ctx = ctxOf(req);
     const db = app.tdb(req);
@@ -70,7 +72,7 @@ export default async function growthRoutes(app: FastifyInstance) {
       });
     });
     await audit(db, req, 'issue.answered', 'order', issue.orderId, null, body);
-    notifyOrder(ctx, issue.orderId, 'issue_reply', body.credit > 0 ? { extra: formatBhd(body.credit) } : {});
+    notifyOrder(ctx, issue.orderId, 'issue_reply', body.credit > 0 ? { amount: body.credit } : {});
     return { ok: true };
   });
 
@@ -109,7 +111,7 @@ export default async function growthRoutes(app: FastifyInstance) {
     const a = requireTenant(req);
     const body = parse(promoSchema, req.body);
     const db = app.tdb(req);
-    if ((await db.promoCode.count()) >= MAX_PROMOS) throw new AppError(409, 'TOO_MANY', `You can have up to ${MAX_PROMOS} codes. Delete an old one first`);
+    if ((await db.promoCode.count()) >= MAX_PROMOS) throw new AppError(409, 'TOO_MANY', `You can have up to ${MAX_PROMOS} codes. Delete an old one first`, undefined, { key: 'TOO_MANY_CODES', params: { max: MAX_PROMOS } });
     await taken(db, body.code);
     const p = await db.promoCode.create({ data: { ...body, tenantId: a.tenant.id } });
     await audit(db, req, 'promo.created', 'promo', p.id, null, body);

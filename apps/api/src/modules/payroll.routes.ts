@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { SALARIES_CATEGORY, bhDate, daysBetween, fromFils, monthRange, sumBhd, toFils } from '@laundry/shared';
+import { SALARIES_CATEGORY, bhDate, daysBetween, fromFils, moneyStep, monthRange, roundToStep, sumBhd, toFils } from '@laundry/shared';
+import { currentCurrency } from '../lib/request-context';
 import { assertDayOpen } from '../lib/business-date';
 import { audit, perm, requireTenant } from '../lib/context';
 import { AppError, notFound } from '../lib/errors';
@@ -63,7 +64,7 @@ export default async function payrollRoutes(app: FastifyInstance) {
           unpaidDays += Math.min(span, num(l.days) * (span / Math.max(1, total)));
         }
         unpaidDays = Math.round(unpaidDays * 10) / 10;
-        const leaveDeduction = fromFils(Math.round((toFils(basic) / 30) * unpaidDays));
+        const leaveDeduction = fromFils(roundToStep((toFils(basic) / 30) * unpaidDays, moneyStep(currentCurrency())));
         const deductions = sumBhd([...adjustments.filter((x) => x.type === 'DEDUCTION').map((x) => num(x.amount)), leaveDeduction]);
         const advances = sumBhd(adjustments.filter((x) => x.type === 'ADVANCE').map((x) => num(x.amount)));
         const net = fromFils(toFils(basic) + toFils(allowances) - toFils(deductions) - toFils(advances));

@@ -52,17 +52,18 @@ async function main() {
   // Imported only now: on a fresh checkout @prisma/client exists only after `prisma generate` above.
   const { createPrisma } = await import('../src/lib/prisma');
   const { ensurePlans, ensureSuperAdmin } = await import('../src/seed/tenant-setup');
-  const { seedDemo } = await import('../src/seed/demo');
+  const { DEMO_PUBLIC_PASSWORD_WARNING, demoShopUsesPublicPassword, ensureDemoShop } = await import('../src/seed/demo');
   const { ensureSupabaseBucket } = await import('../src/lib/storage');
 
+  // The same test the server uses (config.ts): a production database never gets the public demo password.
+  const production = env.NODE_ENV === 'production' || env.VERCEL_ENV === 'production';
   const db = createPrisma(env.DIRECT_URL || env.DATABASE_URL);
   try {
     await ensurePlans(db);
     const admin = await ensureSuperAdmin(db, env.SUPERADMIN_EMAIL || undefined, env.SUPERADMIN_PASSWORD || undefined);
     log(admin ? `Super admin: ${admin.email}` : 'No super admin yet: set SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD.');
-    if (env.SEED_DEMO === 'true') {
-      log((await seedDemo(db)) ? 'Demo shop created (shop code "demo").' : 'Demo shop already exists.');
-    }
+    if (env.SEED_DEMO === 'true') log(await ensureDemoShop(db, env, production));
+    if (production && (await demoShopUsesPublicPassword(db))) log(DEMO_PUBLIC_PASSWORD_WARNING);
   } finally {
     await db.$disconnect();
   }

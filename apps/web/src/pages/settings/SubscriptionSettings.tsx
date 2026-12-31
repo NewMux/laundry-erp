@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Download, LifeBuoy } from 'lucide-react';
 import { api, openFile } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { date, dateTime, money } from '../../lib/format';
+import { formatMoney } from '@laundry/shared';
+import { currentLang } from '../../i18n';
+import { date, dateTime } from '../../lib/format';
 import { Badge, Button, Card, Loading } from '../../components/ui';
 import { useToast } from '../../components/toast';
 
@@ -31,7 +33,7 @@ export default function SubscriptionSettings() {
           <div>
             <dt className="text-slate-500">{t('settings.plan')}</dt>
             <dd className="font-semibold">
-              {s.plan?.name ?? '—'} {s.plan && <span className="font-normal text-slate-500">· {t('common.bhd')} {money(s.plan.priceMonthly)}{t('common.perMonth')}</span>}
+              {s.plan?.name ?? '—'} {s.plan && <span className="font-normal text-slate-500">· {formatMoney(s.plan.priceMonthly, 'BHD', { lang: currentLang() })}{t('common.perMonth')}</span>}
             </dd>
           </div>
           <div>

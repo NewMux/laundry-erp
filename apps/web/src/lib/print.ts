@@ -1,9 +1,18 @@
-import type { PrintOrder, PrintShop, PrintTopup, ReceiptSettings, TagSettings, TFn } from '@laundry/shared';
+import { bilingualTranslator, createTranslator, type DocLanguage, type PrintOrder, type PrintShop, type PrintTopup, type ReceiptSettings, type TagSettings, type TFn } from '@laundry/shared';
 import { renderReceiptHtml, renderTagsHtml, renderTopupReceiptHtml } from '@laundry/shared/print';
-import i18n from '../i18n';
+import en from '@laundry/shared/locales/en.json';
+import ar from '@laundry/shared/locales/ar.json';
 import { api } from './api';
 
-const t: TFn = (key, vars) => i18n.t(key, vars as Record<string, unknown>) as string;
+const EN = createTranslator(en as Record<string, unknown>);
+const AR = createTranslator(ar as Record<string, unknown>, en as Record<string, unknown>);
+const BOTH = bilingualTranslator(EN, AR);
+
+/**
+ * Receipts and tags go to customers, so they are printed in the shop's documents language (English,
+ * Arabic, or both), whatever language the screen is in.
+ */
+export const docTranslator = (language: DocLanguage | undefined): TFn => (language === 'ar' ? AR : language === 'both' ? BOTH : EN);
 
 const isIOS = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent);
 
@@ -65,16 +74,17 @@ export function fetchPrintData(orderId: string) {
 }
 
 export function receiptHtml(d: OrderPrintData, copyLabel?: string) {
-  return renderReceiptHtml(d.shop, d.order, d.receipt, t, { copyLabel });
+  return renderReceiptHtml(d.shop, d.order, d.receipt, docTranslator(d.shop.language), { copyLabel });
 }
 
 export function tagsHtml(d: OrderPrintData, pieces?: number[]) {
-  return renderTagsHtml(d.shop, d.order, d.tag, t, pieces);
+  return renderTagsHtml(d.shop, d.order, d.tag, docTranslator(d.shop.language), pieces);
 }
 
 /** Print the receipt (with configured copies) and/or the item tags of an order. */
 export async function printOrder(orderId: string, what: { receipt?: boolean; tags?: boolean; pieces?: number[] } = { receipt: true, tags: true }) {
   const d = await fetchPrintData(orderId);
+  const t = docTranslator(d.shop.language);
   if (what.receipt && d.canPrintReceipt) {
     const copies = Math.max(1, d.receipt.copies ?? 1);
     for (let i = 0; i < copies; i++) {
@@ -85,7 +95,7 @@ export async function printOrder(orderId: string, what: { receipt?: boolean; tag
 }
 
 export function printTopup(shop: PrintShop, receipt: PrintTopup, settings: ReceiptSettings) {
-  return printHtml(renderTopupReceiptHtml(shop, receipt, settings, t));
+  return printHtml(renderTopupReceiptHtml(shop, receipt, settings, docTranslator(shop.language)));
 }
 
 export async function reprintTopup(paymentId: string) {

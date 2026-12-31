@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Customer, Order } from '@prisma/client';
 import { z } from 'zod';
-import { can, hasCap, isSlotPast } from '@laundry/shared';
+import { can, formatMoney, hasCap, isSlotPast } from '@laundry/shared';
 import { anyPerm, audit, requireTenant } from '../lib/context';
 import { AppError, forbidden, notFound } from '../lib/errors';
 import { num } from '../lib/prisma';
@@ -173,7 +173,7 @@ export default async function deliveriesRoutes(app: FastifyInstance) {
       if (body.code && body.code !== deliveryCode(app.config.appSecret, o.id)) throw new AppError(400, 'BAD_CODE', 'That code is not right. Ask the customer to read it again');
       if (!body.code && (body.name?.length ?? 0) < 2) throw new AppError(400, 'PROOF_NEEDED', 'Enter the customer’s code or the name of the person who took the order');
       const due = o.onAccount ? 0 : num(o.balanceDue);
-      if (due > 0 && !body.payWith) throw new AppError(409, 'BALANCE_DUE', `Collect BHD ${due.toFixed(3)} first`);
+      if (due > 0 && !body.payWith) throw new AppError(409, 'BALANCE_DUE', `Collect ${formatMoney(due, ctx.settings.currency)} first`, undefined, { key: 'BALANCE_DUE', params: { amount: due } });
       await tx.order.update({ where: { id: o.id }, data: { handedTo: body.name || null, handedVerified: !!body.code, ...(o.driverId ? {} : { driverId: ctx.userId, driverName: ctx.userName }) } });
       await deliverOrder(tx, ctx, o.id, null, due > 0 ? [{ method: body.payWith!, amount: due }] : []);
     });

@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import { DAMAGE_TYPES } from '@laundry/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { money, parseMoney } from '../../lib/format';
+import { currencySymbol, money, parseMoney } from '../../lib/format';
 import type { CatalogItem, CatalogService } from '../../lib/catalog';
 import { Button, Field, Input, Modal, MoneyInput, Textarea } from '../../components/ui';
 import { ItemImage, ServiceIcon } from '../../components/images';
@@ -111,7 +111,7 @@ export function LineDetailsModal({
       }
       footer={
         <>
-          <Button variant="danger" icon={<Trash2 className="size-4" />} onClick={onRemove} className="mr-auto">
+          <Button variant="danger" icon={<Trash2 className="size-4" />} onClick={onRemove} className="me-auto">
             {t('pos.removeLine')}
           </Button>
           <Button variant="secondary" onClick={onClose}>
@@ -218,7 +218,7 @@ export function LineDetailsModal({
             {draft.damagePhotoIds.map((id) => (
               <div key={id} className="relative">
                 <img src={`/api/files/${id}`} alt="" className="size-16 rounded-lg object-cover" />
-                <button className="absolute -right-1 -top-1 rounded-full bg-slate-800 p-0.5 text-white" onClick={() => set({ damagePhotoIds: draft.damagePhotoIds.filter((x) => x !== id) })} aria-label={t('common.remove')}>
+                <button className="absolute -end-1 -top-1 rounded-full bg-slate-800 p-0.5 text-white" onClick={() => set({ damagePhotoIds: draft.damagePhotoIds.filter((x) => x !== id) })} aria-label={t('common.remove')}>
                   <X className="size-3" />
                 </button>
               </div>
@@ -266,7 +266,7 @@ export function LineDetailsModal({
               <div className="flex gap-2">
                 <select className="input w-24" value={draft.discountType ?? 'PERCENT'} onChange={(e) => set({ discountType: e.target.value as 'AMOUNT' | 'PERCENT' })}>
                   <option value="PERCENT">%</option>
-                  <option value="AMOUNT">{t('common.bhd')}</option>
+                  <option value="AMOUNT">{currencySymbol()}</option>
                 </select>
                 <Input
                   inputMode="decimal"

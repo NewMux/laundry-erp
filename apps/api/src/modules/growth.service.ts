@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { Order, Tenant } from '@prisma/client';
-import { bhDate, cleanCode, commissionOf, formatBhd, isLate, promiseOf, toFils, type DiscountType } from '@laundry/shared';
+import { CURRENCIES, CURRENCY_CODES, bhDate, cleanCode, commissionOf, isLate, promiseOf, toFils, type DiscountType } from '@laundry/shared';
 import { num } from '../lib/prisma';
 import type { Ctx } from '../lib/service-context';
 import type { TenantDb, TenantTx } from '../lib/tenant-db';
@@ -22,7 +22,7 @@ export async function settleOrder(tx: TenantTx, ctx: Ctx, before: Pick<Order, 's
     await tx.order.update({ where: { id: o.id }, data: { late, lateCredit: credit } });
     if (credit > 0) {
       await applyWalletDelta(tx, ctx, o.customerId!, { paidDelta: 0, bonusDelta: credit, type: 'LATE_CREDIT', orderId: o.id, reason: `Order #${o.orderNo} was late` });
-      notifyOrder(ctx, o.id, 'late_credit', { extra: formatBhd(credit) });
+      notifyOrder(ctx, o.id, 'late_credit', { amount: credit });
     }
   }
   if (!delivered) return;
@@ -34,6 +34,7 @@ export async function settleOrder(tx: TenantTx, ctx: Ctx, before: Pick<Order, 's
     const commission = commissionOf(
       { netAmount: num(o.netAmount), driverFee: num(o.driverFee), vatRate: num(o.vatRate), vatIncluded: ctx.settings.pricesIncludeVat },
       percent,
+      ctx.settings.currency,
     );
     await tx.order.update({ where: { id: o.id }, data: { commission } });
   }
@@ -41,7 +42,7 @@ export async function settleOrder(tx: TenantTx, ctx: Ctx, before: Pick<Order, 's
   const reward = ctx.settings.customerApp.referral.reward;
   if (o.referrerId && reward > 0 && (await tx.customer.count({ where: { id: o.referrerId } }))) {
     await applyWalletDelta(tx, ctx, o.referrerId, { paidDelta: 0, bonusDelta: reward, type: 'REFERRAL', reason: 'A friend’s first order' });
-    notifyOrder(ctx, o.id, 'referral', { extra: formatBhd(reward), customerId: o.referrerId });
+    notifyOrder(ctx, o.id, 'referral', { amount: reward, customerId: o.referrerId });
   }
 }
 
@@ -101,14 +102,21 @@ export async function referralCodeOf(db: TenantDb, customer: { id: string; refer
 
 // ───────────────────────────── Ghassla's fees ─────────────────────────────
 
-/** Fees by month of delivery (Bahrain), newest first. */
+/** Currencies of the countries an hour ahead (the UAE and Oman). */
+const LATER = CURRENCY_CODES.filter((c) => CURRENCIES[c].country.utcOffset === 4);
+
+/** Fees by month of delivery (in the laundry's own time), newest first. */
 export async function feesByMonth(prisma: { $queryRaw: TenantTx['$queryRaw'] }, tenantId: string | null, month?: string) {
   const rows = await prisma.$queryRaw<{ tenantId: string; month: string; orders: bigint; sales: unknown; fee: unknown }[]>`
-    SELECT "tenantId", to_char("deliveredAt" + interval '3 hours', 'YYYY-MM') AS month, count(*) AS orders, sum("netAmount") AS sales, sum("commission") AS fee
-    FROM "Order"
-    WHERE "status" = 'DELIVERED' AND "commission" > 0 AND "deliveredAt" IS NOT NULL
-      AND (${tenantId}::text IS NULL OR "tenantId" = ${tenantId})
-      AND (${month ?? null}::text IS NULL OR to_char("deliveredAt" + interval '3 hours', 'YYYY-MM') = ${month ?? null})
+    WITH fees AS (
+      SELECT o."tenantId", o."netAmount", o."commission",
+        to_char(o."deliveredAt" + CASE WHEN t."settings"->>'currency' = ANY(${LATER}) THEN interval '4 hours' ELSE interval '3 hours' END, 'YYYY-MM') AS month
+      FROM "Order" o JOIN "Tenant" t ON t."id" = o."tenantId"
+      WHERE o."status" = 'DELIVERED' AND o."commission" > 0 AND o."deliveredAt" IS NOT NULL
+        AND (${tenantId}::text IS NULL OR o."tenantId" = ${tenantId})
+    )
+    SELECT "tenantId", month, count(*) AS orders, sum("netAmount") AS sales, sum("commission") AS fee
+    FROM fees WHERE ${month ?? null}::text IS NULL OR month = ${month ?? null}
     GROUP BY 1, 2 ORDER BY 2 DESC`;
   return rows.map((r) => ({ tenantId: r.tenantId, month: r.month, orders: Number(r.orders), sales: Number(r.sales), fee: Number(r.fee) }));
 }

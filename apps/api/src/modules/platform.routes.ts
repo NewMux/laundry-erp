@@ -1,12 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { bhDate, isLate, promiseOf, round3 } from '@laundry/shared';
+import { CURRENCY_CODES, bhDate, isLate, parseSettings, promiseOf, round3 } from '@laundry/shared';
 import { requireSuperAdmin, scopedDb } from '../lib/context';
 import { AppError, notFound } from '../lib/errors';
 import { RESET_TTL_ADMIN_MIN, createResetToken, resetUrl } from '../lib/password-reset';
 import { createSession } from '../lib/session';
-import { subscriptionInfo } from '../lib/subscription';
+import { addSubscriptionMonths, subscriptionInfo } from '../lib/subscription';
 import { parse, zOptStr } from '../lib/validate';
 import { createTenant } from '../seed/tenant-setup';
 import { num } from '../lib/prisma';
@@ -142,7 +142,10 @@ export default async function platformRoutes(app: FastifyInstance) {
       template: body.template,
       planCode: body.planCode,
       trialDays: body.trialDays,
+      currency: body.currency,
+      documentLanguage: body.documentLanguage,
       owner: { name: body.owner.name, username: body.owner.username, email: body.owner.email ?? null, password: body.owner.password },
+      settings: body.vatRate !== undefined ? { vatRate: body.vatRate } : undefined,
     });
     return { tenant: { id: tenant.id, slug: tenant.slug } };
   });
@@ -218,8 +221,7 @@ export default async function platformRoutes(app: FastifyInstance) {
     if (!t) throw notFound('Tenant');
     const now = new Date();
     const from = t.currentPeriodEnd && t.currentPeriodEnd > now ? t.currentPeriodEnd : now;
-    const end = new Date(from);
-    end.setMonth(end.getMonth() + months);
+    const end = addSubscriptionMonths(from, months);
     const updated = await prisma.tenant.update({
       where: { id },
       data: {
@@ -227,6 +229,20 @@ export default async function platformRoutes(app: FastifyInstance) {
         subscriptionStart: t.subscriptionStart ?? now,
         currentPeriodEnd: end,
         subscriptionPaymentStatus: 'PAID',
+      },
+    });
+    // A payment Ghassla recorded: the shop's audit log shows who extended it, by how much, and from what.
+    await scopedDb(prisma, id).auditLog.create({
+      data: {
+        tenantId: id,
+        userId: req.auth!.user.id,
+        userName: `${req.auth!.user.name} (Ghassla)`,
+        action: 'platform.tenant_renewed',
+        entity: 'tenant',
+        entityId: id,
+        oldValue: { status: t.status, currentPeriodEnd: t.currentPeriodEnd, subscriptionPaymentStatus: t.subscriptionPaymentStatus },
+        newValue: { months, status: updated.status, currentPeriodEnd: updated.currentPeriodEnd, subscriptionPaymentStatus: updated.subscriptionPaymentStatus },
+        ip: req.ip,
       },
     });
     return { tenant: { id: updated.id, currentPeriodEnd: updated.currentPeriodEnd } };
@@ -383,16 +399,21 @@ export default async function platformRoutes(app: FastifyInstance) {
     const [rows, paid, terms] = await Promise.all([
       feesByMonth(prisma, null, month),
       prisma.feePayment.findMany({ where: { month } }),
-      prisma.tenant.findMany({ select: { id: true, name: true, commissionPercent: true, commissionOn: true }, orderBy: { name: 'asc' } }),
+      prisma.tenant.findMany({ select: { id: true, name: true, settings: true, commissionPercent: true, commissionOn: true }, orderBy: { name: 'asc' } }),
     ]);
     const list = terms
       .map((t) => {
         const r = rows.find((x) => x.tenantId === t.id);
         const p = paid.find((x) => x.tenantId === t.id);
-        return { tenantId: t.id, name: t.name, terms: feeTerms(t), orders: r?.orders ?? 0, fee: r?.fee ?? 0, paidAt: p?.createdAt ?? null, paidAmount: p ? num(p.amount) : null };
+        return { tenantId: t.id, name: t.name, currency: parseSettings(t.settings).currency, terms: feeTerms(t), orders: r?.orders ?? 0, fee: r?.fee ?? 0, paidAt: p?.createdAt ?? null, paidAmount: p ? num(p.amount) : null };
       })
       .filter((t) => t.fee > 0 || t.terms.percent > 0 || t.paidAt);
-    return { month, ended: month < bhDate().slice(0, 7), laundries: list, total: round3(list.reduce((s, t) => s + t.fee, 0)), paid: round3(list.reduce((s, t) => s + (t.paidAt ? t.fee : 0), 0)) };
+    // Each currency on its own: riyals and dinars don't add up.
+    const totals = CURRENCY_CODES.flatMap((currency) => {
+      const own = list.filter((t) => t.currency === currency);
+      return own.length ? [{ currency, total: round3(own.reduce((s, t) => s + t.fee, 0)), paid: round3(own.reduce((s, t) => s + (t.paidAt ? t.fee : 0), 0)) }] : [];
+    });
+    return { month, ended: month < bhDate().slice(0, 7), laundries: list, totals };
   });
 
   app.put('/fees/:tenantId/:month', async (req) => {

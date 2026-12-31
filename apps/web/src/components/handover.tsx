@@ -1,3 +1,5 @@
+import i18n, { currentLang } from '../i18n';
+import { shopCurrencyInfo } from '../lib/format';
 import { useTranslation } from 'react-i18next';
 import { MapPin, Store, Truck } from 'lucide-react';
 import { Badge } from './ui';
@@ -43,16 +45,18 @@ const hours = (s: Slot) => (s.startHour !== undefined && s.endHour !== undefined
 export function slotText(s: Slot | null | undefined): string {
   if (!s) return '—';
   const d = new Date(`${s.date}T12:00:00+03:00`);
-  const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Bahrain' });
-  return `${day} · ${s.label.en}${hours(s)}`;
+  const day = d.toLocaleDateString(currentLang() === 'ar' ? 'ar-BH-u-nu-latn-ca-gregory' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Bahrain' });
+  return `${day} · ${s.label[currentLang()] || s.label.en}${hours(s)}`;
 }
 
 export function addressText(a: Address): string {
-  return [a.area, `Block ${a.block}`, `Road ${a.road}`, `Building ${a.building}`, a.flat ? `Flat ${a.flat}` : ''].filter(Boolean).join(', ');
+  // Roads are numbered in Bahrain and named elsewhere ("King Fahd Road"), where the word would only repeat.
+  const road = /^\d+$/.test(a.road) ? `${i18n.t('customers.addrRoad')} ${a.road}` : a.road;
+  return [a.area, a.block && `${i18n.t('customers.addrBlock')} ${a.block}`, road, `${i18n.t('customers.addrBuilding')} ${a.building}`, a.flat && `${i18n.t('customers.addrFlat')} ${a.flat}`].filter(Boolean).join(currentLang() === 'ar' ? '، ' : ', ');
 }
 
 export function mapLink(a: Address): string {
-  const q = a.geo ? `${a.geo.lat},${a.geo.lng}` : `${addressText(a)}, Bahrain`;
+  const q = a.geo ? `${a.geo.lat},${a.geo.lng}` : `${addressText(a)}, ${shopCurrencyInfo().country.name.en}`;
   return `https://maps.google.com/?q=${encodeURIComponent(q)}`;
 }
 

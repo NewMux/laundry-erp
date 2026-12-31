@@ -1,4 +1,8 @@
-/** Thin fetch wrapper for the JSON API (cookie session, same origin). */
+/**
+ * Thin fetch wrapper for the JSON API (cookie session, same origin). Every call says which language
+ * the screen is in (X-Lang), so error messages come back in it.
+ */
+import { currentLang } from '../i18n';
 import { shrinkImage } from './shrink-image';
 
 export class ApiError extends Error {
@@ -27,7 +31,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   const res = await fetch(url, {
     method,
     credentials: 'same-origin',
-    headers: body === undefined || isForm ? undefined : { 'Content-Type': 'application/json' },
+    headers: body === undefined || isForm ? { 'X-Lang': currentLang() } : { 'Content-Type': 'application/json', 'X-Lang': currentLang() },
     body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
   });
   const type = res.headers.get('content-type') ?? '';
@@ -76,10 +80,13 @@ export function qs(params: Record<string, unknown>): string {
   return s ? `?${s}` : '';
 }
 
-/** Open a server-generated file (PDF) in a new tab, or download it (Excel). */
+/**
+ * Open a server-generated file (PDF) in a new tab, or download it (Excel). A tab can't send X-Lang,
+ * so the language goes in the address (staff documents such as reports follow the screen language).
+ */
 export async function openFile(url: string, opts: { download?: string } = {}) {
   if (!opts.download) {
-    window.open(url, '_blank', 'noopener');
+    window.open(`${url}${url.includes('?') ? '&' : '?'}lang=${currentLang()}`, '_blank', 'noopener');
     return;
   }
   const blob = await request<Blob>('GET', url);

@@ -111,7 +111,7 @@ export default function AppOrdersPage() {
               {o.notes && <div className="rounded-lg bg-slate-50 p-2 text-sm text-slate-700 bidi">{o.notes}</div>}
               <HandoverDetails o={o} compact />
               <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-                {hasCap('viewPrices') && o.total !== undefined && <span className="mr-auto font-semibold tabular-nums">{money(o.total)}</span>}
+                {hasCap('viewPrices') && o.total !== undefined && <span className="me-auto font-semibold tabular-nums">{money(o.total)}</span>}
                 {view === 'open' && o.handoverStatus === 'AWAITING_PICKUP' && driverRights && (
                   <Button size="sm" variant="secondary" icon={<Truck className="size-4" />} loading={busy(o.id, 'handover')} onClick={() => act.mutate({ id: o.id, path: 'handover', body: { to: 'PICKUP_EN_ROUTE' } })}>
                     {t('handover.driverOnWay')}

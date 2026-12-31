@@ -10,13 +10,13 @@ type Page = Awaited<ReturnType<typeof marketPage>>;
 
 const STR = {
   en: {
-    from: 'From', order: 'Order in the app', howTo: 'In the Ghassla app, search for this laundry or enter the code', call: 'Call', whatsapp: 'WhatsApp', map: 'Address', hours: 'Opening hours',
+    currency: 'Currency', from: 'From', order: 'Order in the app', howTo: 'In the Ghassla app, search for this laundry or enter the code', call: 'Call', whatsapp: 'WhatsApp', map: 'Address', hours: 'Opening hours',
     offers: 'Offers', offerNote: 'The laundry applies offers when it receives your clothes.', until: 'Until', prices: 'Prices', item: 'Item', reviews: 'Reviews', noReviews: 'No reviews yet.',
     customer: 'Customer', reply: 'Reply from the laundry', about: 'About', vatIn: 'Prices include VAT.', vatOut: 'VAT is added to these prices.', pickup: 'Picks up from you', delivery: 'Delivers to you',
     serves: 'Drivers also cover', other: 'العربية', missing: 'This page is not available', missingText: 'The laundry may have taken it down, or the link may be wrong.', privacy: 'Privacy', stars: 'out of 5',
   },
   ar: {
-    from: 'من', order: 'اطلب من التطبيق', howTo: 'في تطبيق غسلة، ابحث عن هذه المغسلة أو أدخل الرمز', call: 'اتصال', whatsapp: 'واتساب', map: 'العنوان', hours: 'ساعات العمل',
+    currency: 'العملة', from: 'من', order: 'اطلب من التطبيق', howTo: 'في تطبيق غسلة، ابحث عن هذه المغسلة أو أدخل الرمز', call: 'اتصال', whatsapp: 'واتساب', map: 'العنوان', hours: 'ساعات العمل',
     offers: 'العروض', offerNote: 'تطبّق المغسلة العروض عند استلام ملابسك.', until: 'حتى', prices: 'الأسعار', item: 'القطعة', reviews: 'التقييمات', noReviews: 'لا توجد تقييمات بعد.',
     customer: 'عميل', reply: 'رد المغسلة', about: 'نبذة', vatIn: 'الأسعار شاملة ضريبة القيمة المضافة.', vatOut: 'تُضاف ضريبة القيمة المضافة إلى هذه الأسعار.', pickup: 'استلام من عنوانك', delivery: 'توصيل إليك',
     serves: 'يغطي السائقون أيضًا', other: 'English', missing: 'هذه الصفحة غير متاحة', missingText: 'ربما أزالتها المغسلة أو أن الرابط غير صحيح.', privacy: 'الخصوصية', stars: 'من 5',
@@ -43,11 +43,11 @@ function shell(lang: Lang, title: string, description: string, body: string, ext
 <link rel="icon" href="/icon-32.png"><style>${CSS}</style></head><body><main>${body}</main></body></html>`;
 }
 
-const bhd = (minor: number) => (minor / 1000).toFixed(3);
-
 function render(p: Page, lang: Lang, publicUrl: string): string {
   const s = STR[lang];
   const { card, laundry } = p;
+  const { decimals, symbol } = card.currency;
+  const price = (minor: number) => (minor / 10 ** decimals).toFixed(decimals);
   const name = card.name[lang];
   const services = laundry.services;
   const phone = laundry.contact.phone;
@@ -55,14 +55,14 @@ function render(p: Page, lang: Lang, publicUrl: string): string {
   const facts = [
     rating,
     esc(card.area.name[lang]),
-    card.fromPrice !== undefined ? `${s.from} BHD <bdi>${bhd(card.fromPrice)}</bdi>` : '',
+    card.fromPrice !== undefined ? `${s.from} <bdi>${price(card.fromPrice)}</bdi> ${symbol[lang]}` : '',
     card.pickup ? s.pickup : '',
     card.delivery ? s.delivery : '',
   ].filter(Boolean);
   const url = `${publicUrl}/l/${card.code}`;
   const section = (title: string, html: string) => (html ? `<section><h2>${title}</h2>${html}</section>` : '');
   const priceRows = laundry.garments
-    .map((g) => `<tr><td>${esc(g.name[lang])}</td>${services.map((id) => `<td class="n">${g.prices[id] !== undefined ? bhd(g.prices[id]) : '–'}</td>`).join('')}</tr>`)
+    .map((g) => `<tr><td>${esc(g.name[lang])}</td>${services.map((id) => `<td class="n">${g.prices[id] !== undefined ? price(g.prices[id]) : '–'}</td>`).join('')}</tr>`)
     .join('');
   const body = `
 <div class="top"><span>Ghassla</span><a href="?lang=${lang === 'ar' ? 'en' : 'ar'}" hreflang="${lang === 'ar' ? 'en' : 'ar'}">${s.other}</a></div>
@@ -73,7 +73,7 @@ function render(p: Page, lang: Lang, publicUrl: string): string {
 <p class="muted">${s.howTo} <span class="code" dir="ltr">${esc(card.code)}</span></p>
 ${section(s.offers, p.offers.length ? p.offers.map((o) => `<div class="box"><strong>${esc(o.title[lang])}</strong>${o.details ? `<br>${nl2br(o.details[lang])}` : ''}${o.endsOn ? `<br><span class="muted">${s.until} <bdi>${esc(o.endsOn)}</bdi></span>` : ''}</div>`).join('') + `<p class="muted">${s.offerNote}</p>` : '')}
 ${section(s.about, p.about[lang] ? `<p>${nl2br(p.about[lang])}</p>` : '')}
-${section(s.prices, priceRows ? `<div class="scroll"><table><thead><tr><th>${s.item}</th>${services.map((id) => `<th class="n">${esc(laundry.serviceNames[id]?.[lang] ?? '')}</th>`).join('')}</tr></thead><tbody>${priceRows}</tbody></table></div><p class="muted">BHD. ${laundry.pricesIncludeVat ? s.vatIn : laundry.vatBps > 0 ? s.vatOut : ''}</p>` : '')}
+${section(s.prices, priceRows ? `<div class="scroll"><table><thead><tr><th>${s.item}</th>${services.map((id) => `<th class="n">${esc(laundry.serviceNames[id]?.[lang] ?? '')}</th>`).join('')}</tr></thead><tbody>${priceRows}</tbody></table></div><p class="muted">${s.currency}: ${symbol[lang]}. ${laundry.pricesIncludeVat ? s.vatIn : laundry.vatBps > 0 ? s.vatOut : ''}</p>` : '')}
 ${section(s.hours, `<p>${esc(laundry.contact.hours[lang])}</p>`)}
 ${section(s.map, `<p>${laundry.contact.address[lang] ? `${nl2br(laundry.contact.address[lang])}<br>` : ''}${esc(card.area.name[lang])}</p>${card.serves.length ? `<p class="muted">${s.serves}: ${card.serves.map((a) => esc(a.name[lang])).join(lang === 'ar' ? '، ' : ', ')}</p>` : ''}`)}
 ${section(s.reviews, p.reviews.length ? p.reviews.map((r) => `<div class="rev"><span class="star" role="img" aria-label="${r.rating} ${s.stars}">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span> <strong>${esc(r.name || s.customer)}</strong> <span class="muted"><bdi>${r.at.slice(0, 10)}</bdi></span>${r.comment ? `<p dir="auto">${nl2br(r.comment)}</p>` : ''}${r.reply ? `<div class="reply" dir="auto"><strong>${s.reply}</strong><br>${nl2br(r.reply)}</div>` : ''}</div>`).join('') : `<p class="muted">${s.noReviews}</p>`)}

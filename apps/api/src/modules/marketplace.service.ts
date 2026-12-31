@@ -1,12 +1,13 @@
 import type { MarketListing, Offer, PrismaClient, Review, Tenant } from '@prisma/client';
-import { areaById, bhDate, listingStatus, offerRunning, parseListing, parseSettings, type ListingContent } from '@laundry/shared';
+import { GCC_COUNTRIES, areaById, bhDate, currencyInfo, listingStatus, offerRunning, parseListing, parseSettings, type CountryCode, type ListingContent } from '@laundry/shared';
 import { scopedDb } from '../lib/context';
 import { AppError } from '../lib/errors';
 import { subscriptionInfo } from '../lib/subscription';
-import { fils, laundryDto, openingHours, text, workingHoursOf } from './customer-app.dto';
+import { enterShop } from '../lib/request-context';
+import { currencyDto, laundryDto, minorUnits, openingHours, text, workingHoursOf } from './customer-app.dto';
 import type { Member } from './customer-app.service';
 
-/** Most laundries a single search returns; Bahrain has a few hundred in all. */
+/** Most laundries a single search returns. */
 const MAX_LISTED = 200;
 const REVIEWS_SHOWN = 30;
 
@@ -60,20 +61,21 @@ export const logoPath = (t: Pick<Tenant, 'customerCode' | 'logoFileId'>) =>
   t.logoFileId ? `/v1/market/${t.customerCode}/logo?v=${encodeURIComponent(t.logoFileId)}` : undefined;
 
 function cardOf(t: Tenant, c: ListingContent, rating: { average: number; count: number }, fromPrice: number | null, offers: Offer[]) {
-  const a = parseSettings(t.settings).customerApp;
+  const { customerApp: a, currency } = parseSettings(t.settings);
   const logo = logoPath(t);
   return {
     code: t.customerCode!,
     name: text(t.name, t.nameAr),
     tagline: text(c.tagline, c.taglineAr),
+    country: currencyInfo(currency).country.iso,
     area: areaOut(c.area),
     serves: c.serves.filter((x) => x !== c.area).map(areaOut),
     rating,
     ...(fromPrice !== null ? { fromPrice } : {}),
-    currency: { code: 'BHD', decimals: 3, symbol: { en: 'BHD', ar: 'د.ب' } },
+    currency: currencyDto(currency),
     pickup: a.pickup.enabled,
     delivery: a.delivery.enabled,
-    hours: openingHours(workingHoursOf(t)),
+    hours: openingHours(workingHoursOf(t), currency),
     ...(logo ? { logoUrl: logo } : {}),
     ...(offers[0] ? { offer: text(offers[0].title, offers[0].titleAr) } : {}),
   };
@@ -81,11 +83,15 @@ function cardOf(t: Tenant, c: ListingContent, rating: { average: number; count: 
 
 const fold = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f\u064b-\u0652]/g, '').replace(/[أإآ]/g, 'ا').toLowerCase();
 
-/** Search the marketplace by text (name, tagline, area, service or offer) and area. */
-export async function searchMarket(prisma: PrismaClient, input: { q?: string; area?: string }) {
-  const rows: Listed[] = (await prisma.marketListing.findMany({ where: { enabled: true }, include: { tenant: true } })).filter((l) => isPublic(l, l.tenant));
+/** Search the marketplace by country, text (name, tagline, area, service or offer) and area. */
+export async function searchMarket(prisma: PrismaClient, input: { q?: string; area?: string; country?: CountryCode }) {
+  const everywhere: Listed[] = (await prisma.marketListing.findMany({ where: { enabled: true }, include: { tenant: true } })).filter((l) => isPublic(l, l.tenant));
+  const currencyOfShop = new Map(everywhere.map((l) => [l.tenantId, currencyInfo(parseSettings(l.tenant.settings).currency)]));
+  const at = (l: Listed) => currencyOfShop.get(l.tenantId)!;
+  // Every country is offered, so people can see where Ghassla is and isn't yet.
+  const countries = GCC_COUNTRIES.map((c) => ({ id: c.iso, name: c.name, count: everywhere.filter((l) => at(l).country.iso === c.iso).length }));
+  const rows = input.country ? everywhere.filter((l) => at(l).country.iso === input.country) : everywhere;
   const ids = rows.map((l) => l.tenantId);
-  const today = bhDate();
   const [ratings, prices, offers, services] = await Promise.all([
     ratingsOf(prisma, ids),
     prisma.priceListEntry.groupBy({
@@ -101,9 +107,9 @@ export async function searchMarket(prisma: PrismaClient, input: { q?: string; ar
 
   const all = rows.map((l) => {
     const c = parseListing(l.live)!;
-    const own = offers.filter((o) => o.tenantId === l.tenantId && offerRunning(o, today));
+    const own = offers.filter((o) => o.tenantId === l.tenantId && offerRunning(o, bhDate(new Date(), at(l).country.utcOffset)));
     const min = from.get(l.tenantId);
-    const card = cardOf(l.tenant, c, ratings.get(l.tenantId) ?? NO_RATING, min === null || min === undefined ? null : fils(min), own);
+    const card = cardOf(l.tenant, c, ratings.get(l.tenantId) ?? NO_RATING, min === null || min === undefined ? null : minorUnits(at(l).code)(min), own);
     const areas = [card.area, ...card.serves];
     const haystack = fold(
       [
@@ -132,7 +138,7 @@ export async function searchMarket(prisma: PrismaClient, input: { q?: string; ar
       return here || score(b.rating) - score(a.rating) || a.name.en.localeCompare(b.name.en);
     })
     .slice(0, MAX_LISTED);
-  return { laundries, areas };
+  return { laundries, areas, countries };
 }
 
 const notListed = () => new AppError(404, 'not_found', 'No laundry with that page');
@@ -148,6 +154,7 @@ export async function publicListing(prisma: PrismaClient, code: string): Promise
 export async function marketPage(prisma: PrismaClient, code: string) {
   const l = await publicListing(prisma, code);
   const t = l.tenant;
+  enterShop(parseSettings(t.settings).currency);
   const db = scopedDb(prisma, t.id);
   const today = bhDate();
   const [laundry, ratings, offers, reviews] = await Promise.all([

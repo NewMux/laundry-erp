@@ -42,7 +42,7 @@ export async function saveUpload(
   const a = requireTenant(req);
   const part = await req.file();
   if (!part) throw badRequest('No file uploaded');
-  if (!allowed.includes(part.mimetype)) throw badRequest(`File type ${part.mimetype} is not allowed`);
+  if (!allowed.includes(part.mimetype)) throw badRequest(`File type ${part.mimetype} is not allowed`, undefined, { key: 'FILE_TYPE', params: { type: part.mimetype } });
   const buf = await part.toBuffer();
   if (part.file.truncated) throw badRequest('File is too large (max 10 MB)');
   // Trust the bytes, not the declared type: a script renamed to .png must not be stored as an image.

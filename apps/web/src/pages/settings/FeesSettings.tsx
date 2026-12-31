@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { bhMonth } from '@laundry/shared';
 import { api } from '../../lib/api';
-import { bhd, date } from '../../lib/format';
+import { withCurrency, date } from '../../lib/format';
 import { Badge, Card, ErrorBox, Loading } from '../../components/ui';
 
 interface Data {
@@ -38,8 +38,8 @@ export default function FeesSettings() {
                 <tr key={m.month}>
                   <td className="font-medium">{monthName(m.month)}</td>
                   <td className="num">{m.orders}</td>
-                  <td className="num">{bhd(m.sales)}</td>
-                  <td className="num font-semibold">{bhd(m.fee)}</td>
+                  <td className="num">{withCurrency(m.sales)}</td>
+                  <td className="num font-semibold">{withCurrency(m.fee)}</td>
                   <td>{m.paidAt ? <Badge color="green">{t('fees.paidOn', { date: date(m.paidAt) })}</Badge> : <Badge color={m.month === bhMonth() ? 'gray' : 'amber'}>{t(m.month === bhMonth() ? 'fees.running' : 'fees.due')}</Badge>}</td>
                 </tr>
               ))}

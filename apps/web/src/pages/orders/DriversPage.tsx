@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Check, MapPin, Phone, Truck, UserX } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { bhd, phone } from '../../lib/format';
+import { withCurrency, phone } from '../../lib/format';
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Loading, Modal, PageHeader, Select, Tabs } from '../../components/ui';
 import { addressText, mapLink, slotText, type HandoverInfo } from '../../components/handover';
 import { useToast } from '../../components/toast';
@@ -95,7 +95,7 @@ export default function DriversPage() {
                   </>
                 )}
                 {s.notes && <div className="text-slate-600 bidi">{s.notes}</div>}
-                {!!s.due && <div className="mt-1 font-semibold">{t('drivers.collect', { amount: bhd(s.due) })}</div>}
+                {!!s.due && <div className="mt-1 font-semibold">{t('drivers.collect', { amount: withCurrency(s.due) })}</div>}
               </div>
               <div className="flex flex-wrap gap-4 text-sm font-medium text-brand-700">
                 {s.address && (
@@ -167,7 +167,7 @@ export default function DriversPage() {
             disabled={proof.code.length !== 4 && proof.name.trim().length < 2}
             onClick={() => handing && go(handing.id, 'delivered', { code: proof.code || null, name: proof.name.trim() || null, payWith: handing.due ? proof.payWith : null })}
           >
-            {handing?.due ? t('drivers.paidAndDelivered', { amount: bhd(handing.due) }) : t('drivers.delivered')}
+            {handing?.due ? t('drivers.paidAndDelivered', { amount: withCurrency(handing.due) }) : t('drivers.delivered')}
           </Button>
         }
       >

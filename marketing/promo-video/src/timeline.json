@@ -1,0 +1,1546 @@
+{
+ "fps": 30,
+ "duration": 67.0,
+ "durationInFrames": 2010,
+ "words": [
+  {
+   "i": 0,
+   "text": "Most",
+   "start": 0.25,
+   "end": 0.57
+  },
+  {
+   "i": 1,
+   "text": "laundries",
+   "start": 0.65,
+   "end": 1.05
+  },
+  {
+   "i": 2,
+   "text": "don't",
+   "start": 1.13,
+   "end": 1.37
+  },
+  {
+   "i": 3,
+   "text": "lose",
+   "start": 1.45,
+   "end": 1.61
+  },
+  {
+   "i": 4,
+   "text": "money",
+   "start": 1.69,
+   "end": 1.85
+  },
+  {
+   "i": 5,
+   "text": "in",
+   "start": 1.89,
+   "end": 1.93
+  },
+  {
+   "i": 6,
+   "text": "the",
+   "start": 2.01,
+   "end": 2.05
+  },
+  {
+   "i": 7,
+   "text": "machines.",
+   "start": 2.09,
+   "end": 2.89
+  },
+  {
+   "i": 8,
+   "text": "They",
+   "start": 3.05,
+   "end": 3.21
+  },
+  {
+   "i": 9,
+   "text": "lose",
+   "start": 3.33,
+   "end": 3.45
+  },
+  {
+   "i": 10,
+   "text": "it…",
+   "start": 3.53,
+   "end": 3.93
+  },
+  {
+   "i": 11,
+   "text": "at",
+   "start": 4.01,
+   "end": 4.09
+  },
+  {
+   "i": 12,
+   "text": "the",
+   "start": 4.13,
+   "end": 4.17
+  },
+  {
+   "i": 13,
+   "text": "counter.",
+   "start": 4.25,
+   "end": 4.81
+  },
+  {
+   "i": 14,
+   "text": "A",
+   "start": 5.64,
+   "end": 5.72
+  },
+  {
+   "i": 15,
+   "text": "shirt",
+   "start": 5.8,
+   "end": 6.12
+  },
+  {
+   "i": 16,
+   "text": "goes",
+   "start": 6.2,
+   "end": 6.36
+  },
+  {
+   "i": 17,
+   "text": "missing.",
+   "start": 6.44,
+   "end": 7.12
+  },
+  {
+   "i": 18,
+   "text": "A",
+   "start": 7.32,
+   "end": 7.4
+  },
+  {
+   "i": 19,
+   "text": "customer",
+   "start": 7.6,
+   "end": 7.8
+  },
+  {
+   "i": 20,
+   "text": "calls",
+   "start": 7.88,
+   "end": 8.2
+  },
+  {
+   "i": 21,
+   "text": "three",
+   "start": 8.28,
+   "end": 8.52
+  },
+  {
+   "i": 22,
+   "text": "times.",
+   "start": 8.6,
+   "end": 9.16
+  },
+  {
+   "i": 23,
+   "text": "A",
+   "start": 9.56,
+   "end": 9.64
+  },
+  {
+   "i": 24,
+   "text": "notebook",
+   "start": 9.8,
+   "end": 10.2
+  },
+  {
+   "i": 25,
+   "text": "full",
+   "start": 10.36,
+   "end": 10.52
+  },
+  {
+   "i": 26,
+   "text": "of",
+   "start": 10.56,
+   "end": 10.6
+  },
+  {
+   "i": 27,
+   "text": "debts…",
+   "start": 10.68,
+   "end": 11.48
+  },
+  {
+   "i": 28,
+   "text": "that",
+   "start": 11.56,
+   "end": 11.64
+  },
+  {
+   "i": 29,
+   "text": "nobody",
+   "start": 11.8,
+   "end": 12.2
+  },
+  {
+   "i": 30,
+   "text": "collects.",
+   "start": 12.28,
+   "end": 12.84
+  },
+  {
+   "i": 31,
+   "text": "The",
+   "start": 13.54,
+   "end": 13.62
+  },
+  {
+   "i": 32,
+   "text": "fix?",
+   "start": 13.7,
+   "end": 14.3
+  },
+  {
+   "i": 33,
+   "text": "Three",
+   "start": 14.5,
+   "end": 14.74
+  },
+  {
+   "i": 34,
+   "text": "simple",
+   "start": 14.9,
+   "end": 15.14
+  },
+  {
+   "i": 35,
+   "text": "moves.",
+   "start": 15.3,
+   "end": 15.78
+  },
+  {
+   "i": 36,
+   "text": "Number",
+   "start": 16.63,
+   "end": 16.87
+  },
+  {
+   "i": 37,
+   "text": "one.",
+   "start": 16.95,
+   "end": 17.27
+  },
+  {
+   "i": 38,
+   "text": "Tag",
+   "start": 17.67,
+   "end": 17.99
+  },
+  {
+   "i": 39,
+   "text": "every",
+   "start": 18.15,
+   "end": 18.47
+  },
+  {
+   "i": 40,
+   "text": "piece.",
+   "start": 18.55,
+   "end": 19.03
+  },
+  {
+   "i": 41,
+   "text": "Seven",
+   "start": 19.43,
+   "end": 19.67
+  },
+  {
+   "i": 42,
+   "text": "shirts",
+   "start": 19.75,
+   "end": 20.07
+  },
+  {
+   "i": 43,
+   "text": "in.",
+   "start": 20.15,
+   "end": 20.55
+  },
+  {
+   "i": 44,
+   "text": "Seven",
+   "start": 20.71,
+   "end": 20.95
+  },
+  {
+   "i": 45,
+   "text": "barcodes",
+   "start": 21.03,
+   "end": 21.51
+  },
+  {
+   "i": 46,
+   "text": "out.",
+   "start": 21.59,
+   "end": 21.91
+  },
+  {
+   "i": 47,
+   "text": "In",
+   "start": 22.15,
+   "end": 22.23
+  },
+  {
+   "i": 48,
+   "text": "under",
+   "start": 22.39,
+   "end": 22.63
+  },
+  {
+   "i": 49,
+   "text": "a",
+   "start": 22.71,
+   "end": 22.75
+  },
+  {
+   "i": 50,
+   "text": "minute.",
+   "start": 22.79,
+   "end": 23.39
+  },
+  {
+   "i": 51,
+   "text": "Every",
+   "start": 23.59,
+   "end": 23.91
+  },
+  {
+   "i": 52,
+   "text": "scan",
+   "start": 23.99,
+   "end": 24.31
+  },
+  {
+   "i": 53,
+   "text": "moves",
+   "start": 24.39,
+   "end": 24.63
+  },
+  {
+   "i": 54,
+   "text": "the",
+   "start": 24.71,
+   "end": 24.75
+  },
+  {
+   "i": 55,
+   "text": "order",
+   "start": 24.79,
+   "end": 25.03
+  },
+  {
+   "i": 56,
+   "text": "forward",
+   "start": 25.11,
+   "end": 25.51
+  },
+  {
+   "i": 57,
+   "text": "—",
+   "start": 25.75,
+   "end": 25.803
+  },
+  {
+   "i": 58,
+   "text": "so",
+   "start": 25.857,
+   "end": 25.91
+  },
+  {
+   "i": 59,
+   "text": "nothing",
+   "start": 26.07,
+   "end": 26.39
+  },
+  {
+   "i": 60,
+   "text": "gets",
+   "start": 26.47,
+   "end": 26.63
+  },
+  {
+   "i": 61,
+   "text": "lost.",
+   "start": 26.71,
+   "end": 27.39
+  },
+  {
+   "i": 62,
+   "text": "Number",
+   "start": 28.17,
+   "end": 28.33
+  },
+  {
+   "i": 63,
+   "text": "two.",
+   "start": 28.49,
+   "end": 28.81
+  },
+  {
+   "i": 64,
+   "text": "Message",
+   "start": 29.21,
+   "end": 29.53
+  },
+  {
+   "i": 65,
+   "text": "them",
+   "start": 29.61,
+   "end": 29.77
+  },
+  {
+   "i": 66,
+   "text": "before",
+   "start": 29.85,
+   "end": 30.25
+  },
+  {
+   "i": 67,
+   "text": "they",
+   "start": 30.33,
+   "end": 30.49
+  },
+  {
+   "i": 68,
+   "text": "call.",
+   "start": 30.65,
+   "end": 30.89
+  },
+  {
+   "i": 69,
+   "text": "One",
+   "start": 31.37,
+   "end": 31.53
+  },
+  {
+   "i": 70,
+   "text": "tap,",
+   "start": 31.61,
+   "end": 32.01
+  },
+  {
+   "i": 71,
+   "text": "and",
+   "start": 32.05,
+   "end": 32.09
+  },
+  {
+   "i": 72,
+   "text": "the",
+   "start": 32.13,
+   "end": 32.17
+  },
+  {
+   "i": 73,
+   "text": "customer",
+   "start": 32.25,
+   "end": 32.57
+  },
+  {
+   "i": 74,
+   "text": "gets",
+   "start": 32.65,
+   "end": 32.81
+  },
+  {
+   "i": 75,
+   "text": "it",
+   "start": 32.89,
+   "end": 32.97
+  },
+  {
+   "i": 76,
+   "text": "on",
+   "start": 33.05,
+   "end": 33.13
+  },
+  {
+   "i": 77,
+   "text": "WhatsApp:",
+   "start": 33.21,
+   "end": 34.01
+  },
+  {
+   "i": 78,
+   "text": "your",
+   "start": 34.09,
+   "end": 34.17
+  },
+  {
+   "i": 79,
+   "text": "order",
+   "start": 34.25,
+   "end": 34.49
+  },
+  {
+   "i": 80,
+   "text": "is",
+   "start": 34.57,
+   "end": 34.65
+  },
+  {
+   "i": 81,
+   "text": "ready.",
+   "start": 34.81,
+   "end": 35.33
+  },
+  {
+   "i": 82,
+   "text": "Or",
+   "start": 35.53,
+   "end": 35.77
+  },
+  {
+   "i": 83,
+   "text": "they",
+   "start": 35.85,
+   "end": 35.93
+  },
+  {
+   "i": 84,
+   "text": "track",
+   "start": 36.01,
+   "end": 36.17
+  },
+  {
+   "i": 85,
+   "text": "it",
+   "start": 36.25,
+   "end": 36.33
+  },
+  {
+   "i": 86,
+   "text": "live,",
+   "start": 36.41,
+   "end": 36.89
+  },
+  {
+   "i": 87,
+   "text": "in",
+   "start": 36.93,
+   "end": 36.97
+  },
+  {
+   "i": 88,
+   "text": "the",
+   "start": 37.05,
+   "end": 37.09
+  },
+  {
+   "i": 89,
+   "text": "Ghassla",
+   "start": 37.13,
+   "end": 37.45
+  },
+  {
+   "i": 90,
+   "text": "app.",
+   "start": 37.53,
+   "end": 37.85
+  },
+  {
+   "i": 91,
+   "text": "Number",
+   "start": 38.83,
+   "end": 38.99
+  },
+  {
+   "i": 92,
+   "text": "three.",
+   "start": 39.07,
+   "end": 39.47
+  },
+  {
+   "i": 93,
+   "text": "Get",
+   "start": 39.87,
+   "end": 39.95
+  },
+  {
+   "i": 94,
+   "text": "paid",
+   "start": 40.11,
+   "end": 40.43
+  },
+  {
+   "i": 95,
+   "text": "before",
+   "start": 40.51,
+   "end": 40.91
+  },
+  {
+   "i": 96,
+   "text": "you",
+   "start": 40.99,
+   "end": 41.07
+  },
+  {
+   "i": 97,
+   "text": "wash.",
+   "start": 41.15,
+   "end": 41.75
+  },
+  {
+   "i": 98,
+   "text": "Prepaid",
+   "start": 41.95,
+   "end": 42.35
+  },
+  {
+   "i": 99,
+   "text": "balances.",
+   "start": 42.43,
+   "end": 43.19
+  },
+  {
+   "i": 100,
+   "text": "Packages.",
+   "start": 43.31,
+   "end": 44.07
+  },
+  {
+   "i": 101,
+   "text": "Credit",
+   "start": 44.19,
+   "end": 44.43
+  },
+  {
+   "i": 102,
+   "text": "accounts",
+   "start": 44.51,
+   "end": 44.91
+  },
+  {
+   "i": 103,
+   "text": "with",
+   "start": 44.99,
+   "end": 45.07
+  },
+  {
+   "i": 104,
+   "text": "monthly",
+   "start": 45.15,
+   "end": 45.47
+  },
+  {
+   "i": 105,
+   "text": "statements.",
+   "start": 45.79,
+   "end": 46.31
+  },
+  {
+   "i": 106,
+   "text": "And",
+   "start": 46.86,
+   "end": 46.94
+  },
+  {
+   "i": 107,
+   "text": "the",
+   "start": 47.02,
+   "end": 47.06
+  },
+  {
+   "i": 108,
+   "text": "owner?",
+   "start": 47.1,
+   "end": 47.62
+  },
+  {
+   "i": 109,
+   "text": "Sees",
+   "start": 47.82,
+   "end": 48.14
+  },
+  {
+   "i": 110,
+   "text": "every",
+   "start": 48.22,
+   "end": 48.46
+  },
+  {
+   "i": 111,
+   "text": "dinar,",
+   "start": 48.54,
+   "end": 49.02
+  },
+  {
+   "i": 112,
+   "text": "from",
+   "start": 49.1,
+   "end": 49.18
+  },
+  {
+   "i": 113,
+   "text": "anywhere.",
+   "start": 49.34,
+   "end": 50.02
+  },
+  {
+   "i": 114,
+   "text": "Cash",
+   "start": 50.22,
+   "end": 50.54
+  },
+  {
+   "i": 115,
+   "text": "closed",
+   "start": 50.62,
+   "end": 51.02
+  },
+  {
+   "i": 116,
+   "text": "every",
+   "start": 51.18,
+   "end": 51.42
+  },
+  {
+   "i": 117,
+   "text": "night.",
+   "start": 51.5,
+   "end": 51.98
+  },
+  {
+   "i": 118,
+   "text": "VAT",
+   "start": 52.14,
+   "end": 52.78
+  },
+  {
+   "i": 119,
+   "text": "ready",
+   "start": 52.94,
+   "end": 53.1
+  },
+  {
+   "i": 120,
+   "text": "to",
+   "start": 53.18,
+   "end": 53.26
+  },
+  {
+   "i": 121,
+   "text": "file.",
+   "start": 53.34,
+   "end": 54.02
+  },
+  {
+   "i": 122,
+   "text": "Three",
+   "start": 54.9,
+   "end": 55.06
+  },
+  {
+   "i": 123,
+   "text": "moves.",
+   "start": 55.22,
+   "end": 55.78
+  },
+  {
+   "i": 124,
+   "text": "One",
+   "start": 55.94,
+   "end": 56.1
+  },
+  {
+   "i": 125,
+   "text": "system.",
+   "start": 56.18,
+   "end": 56.86
+  },
+  {
+   "i": 126,
+   "text": "Ghassla.",
+   "start": 57.56,
+   "end": 58.2
+  },
+  {
+   "i": 127,
+   "text": "In",
+   "start": 58.56,
+   "end": 58.64
+  },
+  {
+   "i": 128,
+   "text": "Arabic",
+   "start": 58.8,
+   "end": 59.28
+  },
+  {
+   "i": 129,
+   "text": "and",
+   "start": 59.36,
+   "end": 59.44
+  },
+  {
+   "i": 130,
+   "text": "English.",
+   "start": 59.52,
+   "end": 60.12
+  },
+  {
+   "i": 131,
+   "text": "In",
+   "start": 60.24,
+   "end": 60.32
+  },
+  {
+   "i": 132,
+   "text": "every",
+   "start": 60.48,
+   "end": 60.72
+  },
+  {
+   "i": 133,
+   "text": "Gulf",
+   "start": 60.8,
+   "end": 61.04
+  },
+  {
+   "i": 134,
+   "text": "currency.",
+   "start": 61.12,
+   "end": 61.68
+  },
+  {
+   "i": 135,
+   "text": "Book",
+   "start": 62.38,
+   "end": 62.46
+  },
+  {
+   "i": 136,
+   "text": "a",
+   "start": 62.54,
+   "end": 62.58
+  },
+  {
+   "i": 137,
+   "text": "demo.",
+   "start": 62.62,
+   "end": 63.02
+  },
+  {
+   "i": 138,
+   "text": "Link",
+   "start": 63.34,
+   "end": 63.5
+  },
+  {
+   "i": 139,
+   "text": "in",
+   "start": 63.58,
+   "end": 63.66
+  },
+  {
+   "i": 140,
+   "text": "bio.",
+   "start": 63.74,
+   "end": 64.38
+  }
+ ],
+ "captions": [
+  {
+   "from": 0,
+   "to": 1,
+   "start": 0.25,
+   "end": 1.05
+  },
+  {
+   "from": 2,
+   "to": 4,
+   "start": 1.13,
+   "end": 1.85
+  },
+  {
+   "from": 5,
+   "to": 7,
+   "emph": [
+    7
+   ],
+   "start": 1.89,
+   "end": 2.89
+  },
+  {
+   "from": 8,
+   "to": 10,
+   "start": 3.05,
+   "end": 3.93
+  },
+  {
+   "from": 11,
+   "to": 13,
+   "emph": [
+    13
+   ],
+   "start": 4.01,
+   "end": 4.81
+  },
+  {
+   "from": 14,
+   "to": 15,
+   "start": 5.64,
+   "end": 6.12
+  },
+  {
+   "from": 16,
+   "to": 17,
+   "emph": [
+    17
+   ],
+   "start": 6.2,
+   "end": 7.12
+  },
+  {
+   "from": 18,
+   "to": 20,
+   "start": 7.32,
+   "end": 8.2
+  },
+  {
+   "from": 21,
+   "to": 22,
+   "emph": [
+    21,
+    22
+   ],
+   "start": 8.28,
+   "end": 9.16
+  },
+  {
+   "from": 23,
+   "to": 24,
+   "start": 9.56,
+   "end": 10.2
+  },
+  {
+   "from": 25,
+   "to": 27,
+   "emph": [
+    27
+   ],
+   "start": 10.36,
+   "end": 11.48
+  },
+  {
+   "from": 28,
+   "to": 30,
+   "start": 11.56,
+   "end": 12.84
+  },
+  {
+   "from": 31,
+   "to": 32,
+   "emph": [
+    32
+   ],
+   "big": true,
+   "start": 13.54,
+   "end": 14.3
+  },
+  {
+   "from": 33,
+   "to": 35,
+   "emph": [
+    33
+   ],
+   "start": 14.5,
+   "end": 15.78
+  },
+  {
+   "from": 41,
+   "to": 43,
+   "start": 19.43,
+   "end": 20.55
+  },
+  {
+   "from": 44,
+   "to": 46,
+   "start": 20.71,
+   "end": 21.91
+  },
+  {
+   "from": 47,
+   "to": 50,
+   "emph": [
+    50
+   ],
+   "start": 22.15,
+   "end": 23.39
+  },
+  {
+   "from": 51,
+   "to": 53,
+   "start": 23.59,
+   "end": 24.63
+  },
+  {
+   "from": 54,
+   "to": 56,
+   "start": 24.71,
+   "end": 25.51
+  },
+  {
+   "from": 58,
+   "to": 61,
+   "emph": [
+    61
+   ],
+   "start": 25.857,
+   "end": 27.39
+  },
+  {
+   "from": 69,
+   "to": 70,
+   "start": 31.37,
+   "end": 32.01
+  },
+  {
+   "from": 71,
+   "to": 75,
+   "start": 32.05,
+   "end": 32.97
+  },
+  {
+   "from": 76,
+   "to": 77,
+   "emph": [
+    77
+   ],
+   "start": 33.05,
+   "end": 34.01
+  },
+  {
+   "from": 78,
+   "to": 81,
+   "emph": [
+    81
+   ],
+   "start": 34.09,
+   "end": 35.33
+  },
+  {
+   "from": 82,
+   "to": 86,
+   "emph": [
+    86
+   ],
+   "start": 35.53,
+   "end": 36.89
+  },
+  {
+   "from": 87,
+   "to": 90,
+   "start": 36.93,
+   "end": 37.85
+  },
+  {
+   "from": 98,
+   "to": 99,
+   "start": 41.95,
+   "end": 43.19
+  },
+  {
+   "from": 100,
+   "to": 100,
+   "start": 43.31,
+   "end": 44.07
+  },
+  {
+   "from": 101,
+   "to": 102,
+   "start": 44.19,
+   "end": 44.91
+  },
+  {
+   "from": 103,
+   "to": 105,
+   "start": 44.99,
+   "end": 46.31
+  },
+  {
+   "from": 106,
+   "to": 108,
+   "emph": [
+    108
+   ],
+   "start": 46.86,
+   "end": 47.62
+  },
+  {
+   "from": 109,
+   "to": 111,
+   "emph": [
+    111
+   ],
+   "start": 47.82,
+   "end": 49.02
+  },
+  {
+   "from": 112,
+   "to": 113,
+   "start": 49.1,
+   "end": 50.02
+  },
+  {
+   "from": 114,
+   "to": 117,
+   "start": 50.22,
+   "end": 51.98
+  },
+  {
+   "from": 118,
+   "to": 121,
+   "emph": [
+    118
+   ],
+   "start": 52.14,
+   "end": 54.02
+  },
+  {
+   "from": 122,
+   "to": 123,
+   "start": 54.9,
+   "end": 55.78
+  },
+  {
+   "from": 124,
+   "to": 125,
+   "emph": [
+    124,
+    125
+   ],
+   "big": true,
+   "start": 55.94,
+   "end": 56.86
+  },
+  {
+   "from": 127,
+   "to": 130,
+   "emph": [
+    128,
+    130
+   ],
+   "start": 58.56,
+   "end": 60.12
+  },
+  {
+   "from": 131,
+   "to": 134,
+   "emph": [
+    133
+   ],
+   "start": 60.24,
+   "end": 61.68
+  }
+ ],
+ "scenes": [
+  {
+   "id": "machines",
+   "start": 0.0,
+   "end": 2.983
+  },
+  {
+   "id": "counter",
+   "start": 2.983,
+   "end": 5.573
+  },
+  {
+   "id": "missing",
+   "start": 5.573,
+   "end": 7.253
+  },
+  {
+   "id": "calls",
+   "start": 7.253,
+   "end": 9.493
+  },
+  {
+   "id": "notebook",
+   "start": 9.493,
+   "end": 13.473
+  },
+  {
+   "id": "fix",
+   "start": 13.473,
+   "end": 16.563
+  },
+  {
+   "id": "title1",
+   "start": 16.563,
+   "end": 19.363
+  },
+  {
+   "id": "pos",
+   "start": 19.363,
+   "end": 20.643
+  },
+  {
+   "id": "tags",
+   "start": 20.643,
+   "end": 22.083
+  },
+  {
+   "id": "timer",
+   "start": 22.083,
+   "end": 23.523
+  },
+  {
+   "id": "scan",
+   "start": 23.523,
+   "end": 25.79
+  },
+  {
+   "id": "board",
+   "start": 25.79,
+   "end": 28.103
+  },
+  {
+   "id": "title2",
+   "start": 28.103,
+   "end": 31.303
+  },
+  {
+   "id": "tap",
+   "start": 31.303,
+   "end": 32.983
+  },
+  {
+   "id": "chat",
+   "start": 32.983,
+   "end": 35.463
+  },
+  {
+   "id": "app",
+   "start": 35.463,
+   "end": 38.763
+  },
+  {
+   "id": "title3",
+   "start": 38.763,
+   "end": 41.883
+  },
+  {
+   "id": "wallet",
+   "start": 41.883,
+   "end": 43.243
+  },
+  {
+   "id": "packages",
+   "start": 43.243,
+   "end": 44.123
+  },
+  {
+   "id": "statement",
+   "start": 44.123,
+   "end": 46.793
+  },
+  {
+   "id": "owner",
+   "start": 46.793,
+   "end": 47.753
+  },
+  {
+   "id": "dashboard",
+   "start": 47.753,
+   "end": 50.153
+  },
+  {
+   "id": "cash",
+   "start": 50.153,
+   "end": 52.073
+  },
+  {
+   "id": "vat",
+   "start": 52.073,
+   "end": 54.833
+  },
+  {
+   "id": "system",
+   "start": 54.833,
+   "end": 57.493
+  },
+  {
+   "id": "logo",
+   "start": 57.493,
+   "end": 58.493
+  },
+  {
+   "id": "langs",
+   "start": 58.493,
+   "end": 60.173
+  },
+  {
+   "id": "currency",
+   "start": 60.173,
+   "end": 62.313
+  },
+  {
+   "id": "cta",
+   "start": 62.313,
+   "end": 67.0
+  }
+ ],
+ "titles": {
+  "title1": [
+   38,
+   40
+  ],
+  "title2": [
+   64,
+   68
+  ],
+  "title3": [
+   93,
+   97
+  ]
+ },
+ "marks": {
+  "counterHit": {
+   "i": 13,
+   "start": 4.25,
+   "end": 4.81
+  },
+  "missingHit": {
+   "i": 17,
+   "start": 6.44,
+   "end": 7.12
+  },
+  "buzz1": {
+   "i": 20,
+   "start": 7.88,
+   "end": 8.2
+  },
+  "buzz2": {
+   "i": 21,
+   "start": 8.28,
+   "end": 8.52
+  },
+  "buzz3": {
+   "i": 22,
+   "start": 8.6,
+   "end": 9.16
+  },
+  "pen1": {
+   "i": 25,
+   "start": 10.36,
+   "end": 10.52
+  },
+  "pen2": {
+   "i": 29,
+   "start": 11.8,
+   "end": 12.2
+  },
+  "owedShow": {
+   "i": 28,
+   "start": 11.56,
+   "end": 11.64
+  },
+  "owedCircle": {
+   "i": 29,
+   "start": 11.8,
+   "end": 12.2
+  },
+  "fixHit": {
+   "i": 32,
+   "start": 13.7,
+   "end": 14.3
+  },
+  "card1": {
+   "i": 33,
+   "start": 14.5,
+   "end": 14.74
+  },
+  "card2": {
+   "i": 34,
+   "start": 14.9,
+   "end": 15.14
+  },
+  "card3": {
+   "i": 35,
+   "start": 15.3,
+   "end": 15.78
+  },
+  "tapsFrom": {
+   "i": 41,
+   "start": 19.43,
+   "end": 19.67
+  },
+  "tapsTo": {
+   "i": 43,
+   "start": 20.15,
+   "end": 20.55
+  },
+  "printFrom": {
+   "i": 44,
+   "start": 20.71,
+   "end": 20.95
+  },
+  "printTo": {
+   "i": 46,
+   "start": 21.59,
+   "end": 21.91
+  },
+  "timerFrom": {
+   "i": 47,
+   "start": 22.15,
+   "end": 22.23
+  },
+  "timerDone": {
+   "i": 50,
+   "start": 22.79,
+   "end": 23.39
+  },
+  "scan1": {
+   "i": 52,
+   "start": 23.99,
+   "end": 24.31
+  },
+  "scan2": {
+   "i": 53,
+   "start": 24.39,
+   "end": 24.63
+  },
+  "scan3": {
+   "i": 56,
+   "start": 25.11,
+   "end": 25.51
+  },
+  "boardGlow": {
+   "i": 61,
+   "start": 26.71,
+   "end": 27.39
+  },
+  "tapClick": {
+   "i": 70,
+   "start": 31.61,
+   "end": 32.01
+  },
+  "chatIn": {
+   "i": 77,
+   "start": 33.21,
+   "end": 34.01
+  },
+  "chatHlFrom": {
+   "i": 78,
+   "start": 34.09,
+   "end": 34.17
+  },
+  "chatHlTo": {
+   "i": 81,
+   "start": 34.81,
+   "end": 35.33
+  },
+  "app1": {
+   "i": 84,
+   "start": 36.01,
+   "end": 36.17
+  },
+  "app2": {
+   "i": 86,
+   "start": 36.41,
+   "end": 36.89
+  },
+  "app3": {
+   "i": 89,
+   "start": 37.13,
+   "end": 37.45
+  },
+  "bell1": {
+   "i": 98,
+   "start": 41.95,
+   "end": 42.35
+  },
+  "bell2": {
+   "i": 99,
+   "start": 42.43,
+   "end": 43.19
+  },
+  "bell3": {
+   "i": 100,
+   "start": 43.31,
+   "end": 44.07
+  },
+  "countFrom": {
+   "i": 109,
+   "start": 47.82,
+   "end": 48.14
+  },
+  "countTo": {
+   "i": 111,
+   "start": 48.54,
+   "end": 49.02
+  },
+  "dashOut": {
+   "i": 112,
+   "start": 49.1,
+   "end": 49.18
+  },
+  "cashStamp": {
+   "i": 117,
+   "start": 51.5,
+   "end": 51.98
+  },
+  "vatGlow": {
+   "i": 118,
+   "start": 52.14,
+   "end": 52.78
+  },
+  "vatMove": {
+   "i": 119,
+   "start": 52.94,
+   "end": 53.1
+  },
+  "vatClick": {
+   "i": 121,
+   "start": 53.34,
+   "end": 54.02
+  },
+  "systemMerge": {
+   "i": 124,
+   "start": 55.94,
+   "end": 56.1
+  },
+  "langAr": {
+   "i": 128,
+   "start": 58.8,
+   "end": 59.28
+  },
+  "langEn": {
+   "i": 130,
+   "start": 59.52,
+   "end": 60.12
+  },
+  "curFrom": {
+   "i": 131,
+   "start": 60.24,
+   "end": 60.32
+  },
+  "curTo": {
+   "i": 134,
+   "start": 61.12,
+   "end": 61.68
+  },
+  "ctaHead": {
+   "i": 135,
+   "start": 62.38,
+   "end": 62.46
+  },
+  "ctaPill": {
+   "i": 138,
+   "start": 63.34,
+   "end": 63.5
+  }
+ }
+}

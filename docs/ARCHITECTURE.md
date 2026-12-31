@@ -43,7 +43,7 @@ In Docker, one Node process serves the API under `/api` and, in production, the 
 - **Delivery.** Partial pickup is supported (deliver the pieces that are ready). Delivery can require payment first (setting).
 - **Express.** A per-item express price, or a percent / fixed surcharge, plus an earlier expected-ready time computed from the shop's working hours.
 - **Editing.** An order can be edited until processing starts; cancelling an order needs the cancel permission and a reason, and the refund goes to the original method, cash or the wallet.
-- **Dates.** `businessDate` is a `YYYY-MM-DD` string in Asia/Bahrain time, so reports and the cash closing never depend on the server's time zone.
+- **Dates.** `businessDate` is a `YYYY-MM-DD` string on the shop's own clock (UTC+3, or UTC+4 for AED and OMR shops), so reports and the cash closing never depend on the server's time zone.
 
 ## Money
 

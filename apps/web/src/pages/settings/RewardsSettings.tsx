@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { bhDate, type CustomerAppSettings as AppSettings, type PromoInput, type TenantSettings } from '@laundry/shared';
 import { api } from '../../lib/api';
-import { bhd, date } from '../../lib/format';
+import { currencySymbol, date, shopCurrencyInfo, withCurrency } from '../../lib/format';
 import { Badge, Button, Card, ErrorBox, Field, IconButton, Input, Loading, Modal, MoneyInput, Select, Switch } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { useSettingsForm } from './useSettings';
@@ -57,15 +57,15 @@ export default function RewardsSettings() {
                   <span className="font-mono font-semibold">{p.code}</span> <Badge color={on ? 'green' : 'gray'}>{t(on ? 'rewards.on' : 'rewards.off')}</Badge>
                   <p className="text-slate-600">
                     {[
-                      p.kind === 'PERCENT' ? `${p.value}%${p.maxDiscount ? ` (${t('rewards.upTo', { amount: bhd(p.maxDiscount) })})` : ''}` : bhd(p.value),
-                      p.minOrder > 0 && t('rewards.from', { amount: bhd(p.minOrder) }),
+                      p.kind === 'PERCENT' ? `${p.value}%${p.maxDiscount ? ` (${t('rewards.upTo', { amount: withCurrency(p.maxDiscount) })})` : ''}` : withCurrency(p.value),
+                      p.minOrder > 0 && t('rewards.from', { amount: withCurrency(p.minOrder) }),
                       p.firstOrderOnly && t('rewards.firstOnly'),
                       p.endsOn && t('rewards.until', { date: date(p.endsOn) }),
                     ]
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
-                  <p className="text-xs text-slate-500">{t('rewards.used', { n: p.maxUses ? `${p.uses}/${p.maxUses}` : p.uses, amount: bhd(p.given) })}</p>
+                  <p className="text-xs text-slate-500">{t('rewards.used', { n: p.maxUses ? `${p.uses}/${p.maxUses}` : p.uses, amount: withCurrency(p.given) })}</p>
                 </div>
                 {canEdit && (
                   <div className="flex shrink-0">
@@ -89,13 +89,13 @@ export default function RewardsSettings() {
           <Switch checked={r.enabled} onChange={(enabled) => set({ referral: { ...r, enabled } })} label={t('rewards.friendsOn')} />
           {r.enabled && (
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label={t('rewards.friendGets')}>
+              <Field label={t('rewards.friendGets', { currency: currencySymbol() })}>
                 <MoneyInput value={r.friend} onChange={(v) => set({ referral: { ...r, friend: Number(v) } })} />
               </Field>
-              <Field label={t('rewards.customerGets')}>
+              <Field label={t('rewards.customerGets', { currency: currencySymbol() })}>
                 <MoneyInput value={r.reward} onChange={(v) => set({ referral: { ...r, reward: Number(v) } })} />
               </Field>
-              <Field label={t('rewards.minOrder')}>
+              <Field label={t('rewards.minOrder', { currency: currencySymbol() })}>
                 <MoneyInput value={r.minOrder} onChange={(v) => set({ referral: { ...r, minOrder: Number(v) } })} />
               </Field>
             </div>
@@ -106,9 +106,9 @@ export default function RewardsSettings() {
       <Card title={t('rewards.promise')}>
         <fieldset disabled={!canEdit} className="space-y-4">
           <p className="text-sm text-slate-600">{t('rewards.promiseHint')}</p>
-          <Switch checked={a.lateCredit > 0} onChange={(on) => set({ lateCredit: on ? 0.5 : 0 })} label={t('rewards.promiseOn')} />
+          <Switch checked={a.lateCredit > 0} onChange={(on) => set({ lateCredit: on ? shopCurrencyInfo().scale / 2 : 0 })} label={t('rewards.promiseOn')} />
           {a.lateCredit > 0 && (
-            <Field label={t('rewards.lateCredit')} className="max-w-xs">
+            <Field label={t('rewards.lateCredit', { currency: currencySymbol() })} className="max-w-xs">
               <MoneyInput value={a.lateCredit} onChange={(v) => set({ lateCredit: Number(v) })} />
             </Field>
           )}
@@ -138,18 +138,18 @@ export default function RewardsSettings() {
             <Field label={t('rewards.kind')}>
               <Select value={promo.kind} onChange={(e) => setPromo({ ...promo, kind: e.target.value as PromoInput['kind'] })}>
                 <option value="PERCENT">{t('rewards.percent')}</option>
-                <option value="AMOUNT">{t('rewards.amount')}</option>
+                <option value="AMOUNT">{t('rewards.amount', { currency: currencySymbol() })}</option>
               </Select>
             </Field>
-            <Field label={promo.kind === 'PERCENT' ? t('rewards.percent') : t('rewards.amount')}>
+            <Field label={promo.kind === 'PERCENT' ? t('rewards.percent') : t('rewards.amount', { currency: currencySymbol() })}>
               <Input inputMode="decimal" value={promo.value} onChange={(e) => setPromo({ ...promo, value: e.target.value.replace(/[^\d.]/g, '') as unknown as number })} />
             </Field>
             {promo.kind === 'PERCENT' && (
-              <Field label={t('rewards.maxDiscount')}>
+              <Field label={t('rewards.maxDiscount', { currency: currencySymbol() })}>
                 <Input type="number" min={0} step="0.1" value={promo.maxDiscount ?? ''} onChange={(e) => setPromo({ ...promo, maxDiscount: opt(e.target.value) })} />
               </Field>
             )}
-            <Field label={t('rewards.minOrder')}>
+            <Field label={t('rewards.minOrder', { currency: currencySymbol() })}>
               <Input type="number" min={0} step="0.1" value={promo.minOrder || ''} onChange={(e) => setPromo({ ...promo, minOrder: Number(e.target.value) })} />
             </Field>
             <Field label={t('rewards.maxUses')}>

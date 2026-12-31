@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { AREAS, isValidMobile, normalizeMobile } from '@laundry/shared';
+import { AREAS, COUNTRY_CODES, GCC_COUNTRIES, currencyInfo, currencyOf, isValidMobile, normalizeMobile } from '@laundry/shared';
 import { issueOtp, verifyOtp } from '../lib/app-auth';
 import { audit, loadAppAuth, requireTenant } from '../lib/context';
 import { AppError, forbidden } from '../lib/errors';
@@ -112,7 +112,7 @@ export default async function businessAppRoutes(app: FastifyInstance) {
   // ── Opening an account from the app ─────────────────────
 
   /** `open`: the account is created on the spot. Otherwise Ghassla gets a request and calls the owner. */
-  app.get('/signup', async () => ({ open: config.publicSignup, areas: AREAS.map((a) => ({ id: a.id, name: { en: a.en, ar: a.ar } })) }));
+  app.get('/signup', async () => ({ open: config.publicSignup, areas: AREAS.map((a) => ({ id: a.id, country: a.country, name: { en: a.en, ar: a.ar } })) }));
 
   app.post('/signup/code', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req) => {
     const { phone } = parse(z.object({ phone: z.string().min(6).max(20) }), req.body);
@@ -122,6 +122,8 @@ export default async function businessAppRoutes(app: FastifyInstance) {
   const signupSchema = z.object({
     shopName: z.string().trim().min(2).max(120),
     ownerName: z.string().trim().min(2).max(120),
+    /** Where the laundry is; without it, where the phone number is from. */
+    country: z.enum(COUNTRY_CODES).nullish(),
     area: z.string().max(40).nullish(),
     phone: z.string().min(6).max(20),
     otp: z.string().min(4).max(8),
@@ -134,12 +136,13 @@ export default async function businessAppRoutes(app: FastifyInstance) {
   app.post('/signup', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => {
     const body = parse(signupSchema, req.body);
     const phone = phoneOf(body.phone);
-    const area = AREAS.find((a) => a.id === body.area) ?? null;
+    const country = body.country ?? GCC_COUNTRIES.find((c) => phone.startsWith(c.dial))?.iso ?? 'BH';
+    const area = AREAS.find((a) => a.id === body.area && a.country === country) ?? null;
     if (config.publicSignup && (!body.email || !body.password)) throw new AppError(400, 'VALIDATION', 'Enter an email and a password');
     await verifyOtp(prisma, config.appSecret, phone, body.otp);
 
     if (!config.publicSignup) {
-      const data = { shopName: body.shopName, ownerName: body.ownerName, area: area?.id ?? null, handledAt: null };
+      const data = { shopName: body.shopName, ownerName: body.ownerName, country, area: area?.id ?? null, handledAt: null };
       await prisma.signupRequest.upsert({ where: { phone }, create: { ...data, phone }, update: data });
       return { status: 'requested' as const };
     }
@@ -149,7 +152,8 @@ export default async function businessAppRoutes(app: FastifyInstance) {
       slug: await freeSlug(app, body.shopName),
       name: body.shopName,
       phone: `+${phone}`,
-      address: area ? `${area.en}, Bahrain` : null,
+      address: area ? `${area.en}, ${currencyInfo(currencyOf(country)).country.name.en}` : null,
+      currency: currencyOf(country),
       email: body.email!,
       owner: { name: body.ownerName, username: 'owner', email: body.email!, password: body.password! },
       // They came from the app, so their customers can use it from the start.
