@@ -65,7 +65,12 @@ export default async function businessAppRoutes(app: FastifyInstance) {
   });
 
   app.post('/auth/logout', async (req) => {
-    if (req.auth) await prisma.session.delete({ where: { id: req.auth.sessionId } }).catch(() => undefined);
+    // The phone's alerts stop with the sign-out, in the same request: afterwards the token can't ask for it.
+    const { pushToken } = parse(z.object({ pushToken: z.string().max(200).nullish() }).nullish(), req.body) ?? {};
+    if (req.auth) {
+      if (pushToken) await prisma.staffPushToken.deleteMany({ where: { token: pushToken, userId: req.auth.user.id } });
+      await prisma.session.delete({ where: { id: req.auth.sessionId } }).catch(() => undefined);
+    }
     return { ok: true };
   });
 

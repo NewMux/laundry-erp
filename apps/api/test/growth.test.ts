@@ -124,6 +124,14 @@ describe('driver side', () => {
     const driverPush = pushToken();
     expect((await driver('POST', '/push-tokens', { token: driverPush, platform: 'android', lang: 'ar' })).status).toBe(200);
 
+    // Signing out takes the phone off the list in the same request.
+    const second = await v1('POST', '/business/auth/login', { shopCode: shop.slug, identifier: 'salem', password: 'password123' });
+    const spare = pushToken();
+    await v1('POST', '/business/push-tokens', { token: spare, platform: 'ios', lang: 'en' }, second.json.token);
+    expect((await v1('POST', '/business/auth/logout', { pushToken: spare }, second.json.token)).status).toBe(200);
+    expect(await app.prisma.staffPushToken.count({ where: { token: spare } })).toBe(0);
+    expect(await app.prisma.staffPushToken.count({ where: { token: driverPush } })).toBe(1);
+
     // A driver sees nothing of the shop but the stops.
     for (const p of ['/orders', '/customers', '/dashboard', '/settings', '/growth/fees', '/growth/issues']) expect((await driver('GET', p)).status, p).toBe(403);
     const list = await driver('GET', '/deliveries');

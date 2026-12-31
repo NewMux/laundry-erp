@@ -59,8 +59,14 @@ export default async function growthRoutes(app: FastifyInstance) {
       const now = new Date();
       return tx.orderIssue.update({
         where: { id },
-        data: { reply: body.reply, repliedAt: now, repliedBy: ctx.userName, credit: num(i.credit) + body.credit, // Once the customer asked Ghassla to step in, only Ghassla closes it.
-          ...(body.resolve && !i.escalatedAt ? { resolvedAt: now } : {}) },
+        data: {
+          reply: body.reply,
+          repliedAt: now,
+          repliedBy: ctx.userName,
+          credit: num(i.credit) + body.credit,
+          // Once the customer asked Ghassla to step in, only Ghassla closes it.
+          ...(body.resolve && !i.escalatedAt ? { resolvedAt: now } : {}),
+        },
       });
     });
     await audit(db, req, 'issue.answered', 'order', issue.orderId, null, body);
